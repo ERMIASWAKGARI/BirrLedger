@@ -1,0 +1,457 @@
+package com.example.ui.screens.sms
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ArrowBack
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.ContentPaste
+import androidx.compose.material.icons.rounded.Inbox
+import androidx.compose.material.icons.rounded.Link
+import androidx.compose.material.icons.rounded.Sms
+import androidx.compose.material.icons.rounded.WarningAmber
+import androidx.compose.material3.Button
+import androidx.compose.material3.Card
+import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ExperimentalMaterial3Api
+import androidx.compose.material3.Icon
+import androidx.compose.material3.IconButton
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.PrimaryTabRow
+import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
+import androidx.compose.material3.Tab
+import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.material3.TopAppBar
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.unit.dp
+import com.example.data.local.entity.PendingSmsEntity
+import com.example.data.repository.LedgerResult
+import com.example.data.repository.SmsPlanLink
+import com.example.domain.ledger.BalanceCalculator
+import com.example.domain.model.DebtStatus
+import com.example.domain.model.PendingSmsStatus
+import com.example.domain.model.SmsDirection
+import com.example.domain.model.TransactionType
+import com.example.domain.money.MoneyMath
+import com.example.domain.sms.AiParsedSmsDraft
+import com.example.domain.sms.AiTemplateDraft
+import com.example.platform.sms.SmsPermissionHelper
+import com.example.ui.components.EmptyStateView
+import com.example.ui.components.TransactionEditorSheet
+import com.example.ui.theme.LocalLedgerColors
+import com.example.ui.util.DateFormatHelper
+import com.example.ui.viewmodel.AiSmsUiState
+import com.example.ui.viewmodel.LedgerUiState
+import kotlinx.coroutines.launch
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+fun ReviewInboxScreen(
+  uiState: LedgerUiState,
+  aiSmsState: AiSmsUiState = AiSmsUiState.Idle,
+  onBack: () -> Unit,
+  onOpenPermissionScreen: () -> Unit,
+  onOpenPasteSms: () -> Unit,
+  onCreateTemplateFromSms: (sender: String, body: String) -> Unit,
+  onOpenDraftedTemplate: (sender: String, body: String, draft: AiTemplateDraft) -> Unit,
+  onAiParseSms: (PendingSmsEntity, (AiParsedSmsDraft) -> Unit) -> Unit,
+  onAiDraftTemplate: (PendingSmsEntity, (AiTemplateDraft) -> Unit) -> Unit,
+  onClearAiState: () -> Unit,
+  onLookupLastCategory: suspend (String?) -> Long?,
+  onConfirmPending: suspend (
+    pendingId: Long,
+    accountId: Long,
+    toAccountId: Long?,
+    type: TransactionType,
+    amount: Long,
+    fee: Long,
+    categoryId: Long?,
+    counterparty: String?,
+    note: String?,
+    occurredAt: Long,
+    reference: String?,
+  ) -> LedgerResult<Long>,
+  onConfirmWithPlanLink: suspend (
+    pendingId: Long,
+    link: SmsPlanLink,
+    accountId: Long,
+    amountSantim: Long,
+    feeSantim: Long,
+    occurredAt: Long,
+    reference: String?,
+    note: String?,
+  ) -> LedgerResult<Long>,
+  onIgnorePending: (Long) -> Unit,
+  onRecordAdjustment: (accountId: Long, differenceSantim: Long, note: String, ref: String?) -> Unit,
+) {
+  BackHandler(onBack = onBack)
+  val context = LocalContext.current
+  val scope = rememberCoroutineScope()
+  val ledgerColors = LocalLedgerColors.current
+  val hasPermission = remember { SmsPermissionHelper.hasReceiveSmsPermission(context) }
+
+  val pendingItems = remember(uiState.pendingSmsItems) {
+    uiState.pendingSmsItems.filter { it.status == PendingSmsStatus.PENDING }
+  }
+  val unrecognisedItems = remember(uiState.pendingSmsItems) {
+    uiState.pendingSmsItems.filter { it.status == PendingSmsStatus.UNRECOGNISED }
+  }
+
+  var selectedTab by remember { mutableIntStateOf(if (pendingItems.isNotEmpty() || unrecognisedItems.isEmpty()) 0 else 1) }
+  var activeReviewItem by remember { mutableStateOf<PendingSmsEntity?>(null) }
+  var activeAiDraft by remember { mutableStateOf<AiParsedSmsDraft?>(null) }
+  var activeAiAssistItem by remember { mutableStateOf<PendingSmsEntity?>(null) }
+  var activeLinkPlanItem by remember { mutableStateOf<PendingSmsEntity?>(null) }
+  var suggestedCategoryId by remember { mutableStateOf<Long?>(null) }
+  val hasLinkablePlans =
+    remember(uiState.activeBills, uiState.activeGoals, uiState.activeEqubs, uiState.debts) {
+      uiState.activeBills.isNotEmpty() ||
+        uiState.activeGoals.isNotEmpty() ||
+        uiState.activeEqubs.isNotEmpty() ||
+        uiState.debts.any { it.status == DebtStatus.OPEN }
+    }
+
+  fun openReview(item: PendingSmsEntity, aiDraft: AiParsedSmsDraft? = null) {
+    activeReviewItem = item
+    activeAiDraft = aiDraft
+    suggestedCategoryId = null
+    val cp = aiDraft?.counterparty ?: item.parsedCounterparty
+    scope.launch {
+      suggestedCategoryId = onLookupLastCategory(cp)
+    }
+  }
+
+  Scaffold(
+    topBar = {
+      TopAppBar(
+        title = { Text("Review Inbox") },
+        navigationIcon = {
+          IconButton(onClick = onBack) {
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+          }
+        },
+        actions = {
+          IconButton(onClick = onOpenPasteSms, modifier = Modifier.testTag("inbox_paste_sms_button")) {
+            Icon(Icons.Rounded.ContentPaste, contentDescription = "Paste SMS")
+          }
+        },
+      )
+    }
+  ) { innerPadding ->
+    Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+      if (!hasPermission) {
+        Surface(
+          color = MaterialTheme.colorScheme.secondaryContainer,
+          modifier = Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+          shape = RoundedCornerShape(14.dp),
+        ) {
+          Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+          ) {
+            Icon(Icons.Rounded.Sms, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
+            Text(
+              text = "Automatic SMS capture is off. Paste SMS still works.",
+              style = MaterialTheme.typography.bodySmall,
+              modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
+            )
+            TextButton(onClick = onOpenPermissionScreen, modifier = Modifier.heightIn(min = 48.dp)) {
+              Text("Enable")
+            }
+          }
+        }
+      }
+
+      PrimaryTabRow(selectedTabIndex = selectedTab) {
+        Tab(
+          selected = selectedTab == 0,
+          onClick = { selectedTab = 0 },
+          text = { Text("Pending (${pendingItems.size})") },
+        )
+        Tab(
+          selected = selectedTab == 1,
+          onClick = { selectedTab = 1 },
+          text = { Text("Unrecognised (${unrecognisedItems.size})") },
+        )
+      }
+
+      val activeList = if (selectedTab == 0) pendingItems else unrecognisedItems
+      if (activeList.isEmpty()) {
+        EmptyStateView(
+          icon = Icons.Rounded.Inbox,
+          title = if (selectedTab == 0) "Nothing pending review" else "No unrecognised messages",
+          description = "New alerts from configured senders or pasted SMS messages will appear here.",
+          actionLabel = "Paste SMS",
+          onAction = onOpenPasteSms,
+          modifier = Modifier.padding(top = 40.dp),
+        )
+      } else {
+        LazyColumn(
+          contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 40.dp),
+          verticalArrangement = Arrangement.spacedBy(12.dp),
+        ) {
+          items(activeList, key = { it.id }) { item ->
+            val suggestedAccount = uiState.accounts.firstOrNull { it.id == item.suggestedAccountId }
+            val currentBal = item.suggestedAccountId?.let { uiState.accountBalances[it] }
+            val discrepancy =
+              if (item.parsedBalance != null && currentBal != null && item.suggestedAccountId != null) {
+                BalanceCalculator.checkDiscrepancy(item.suggestedAccountId, currentBal, item.parsedBalance)
+              } else null
+
+            Card(
+              shape = RoundedCornerShape(18.dp),
+              colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+            ) {
+              Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(
+                  modifier = Modifier.fillMaxWidth(),
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                  verticalAlignment = Alignment.CenterVertically,
+                ) {
+                  Text(item.senderId, style = MaterialTheme.typography.titleMedium)
+                  Text(
+                    DateFormatHelper.formatShortDate(item.receivedAt),
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                  )
+                }
+
+                Surface(
+                  shape = RoundedCornerShape(12.dp),
+                  color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.65f),
+                  modifier = Modifier.fillMaxWidth(),
+                ) {
+                  Text(
+                    text = item.body,
+                    style = MaterialTheme.typography.bodySmall,
+                    modifier = Modifier.padding(10.dp),
+                  )
+                }
+
+                if (item.status == PendingSmsStatus.PENDING && item.parsedAmount != null) {
+                  Text(
+                    text = buildString {
+                      append("${item.parsedDirection?.name ?: "OUT"} · ${MoneyMath.formatEtb(item.parsedAmount)}")
+                      if ((item.parsedFee ?: 0L) > 0L) append(" · Fee ${MoneyMath.formatEtb(item.parsedFee!!, includeCurrency = false)}")
+                      suggestedAccount?.let { append(" · ${it.name}") }
+                    },
+                    style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
+                    color = MaterialTheme.colorScheme.primary,
+                  )
+                  item.parsedCounterparty?.let {
+                    Text("Counterparty: $it", style = MaterialTheme.typography.bodySmall)
+                  }
+                  item.parsedReference?.let {
+                    Text("Ref: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                  }
+                  if (discrepancy != null && discrepancy.hasDiscrepancy) {
+                    Surface(
+                      shape = RoundedCornerShape(12.dp),
+                      color = MaterialTheme.colorScheme.secondaryContainer,
+                      modifier = Modifier.fillMaxWidth(),
+                    ) {
+                      Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                          Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = ledgerColors.warning)
+                          Text(
+                            text = " Balance differs by ${MoneyMath.formatEtb(discrepancy.difference, showPlusSign = true)}",
+                            style = MaterialTheme.typography.labelLarge,
+                          )
+                        }
+                        Text(
+                          text = "App: ${MoneyMath.formatEtb(discrepancy.calculatedBalance)} · SMS: ${MoneyMath.formatEtb(discrepancy.reportedBalance)}",
+                          style = MaterialTheme.typography.bodySmall,
+                        )
+                        TextButton(
+                          onClick = {
+                            onRecordAdjustment(
+                              discrepancy.accountId,
+                              discrepancy.difference,
+                              "Balance adjustment from SMS (${item.senderId})",
+                              item.parsedReference,
+                            )
+                          },
+                          modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                          Text("Add adjustment entry")
+                        }
+                      }
+                    }
+                  }
+
+                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                      onClick = { openReview(item) },
+                      modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("inbox_confirm_${item.id}"),
+                    ) {
+                      Text("Confirm / Edit")
+                    }
+                    OutlinedButton(
+                      onClick = { onIgnorePending(item.id) },
+                      modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                      Text("Ignore")
+                    }
+                  }
+                  if (hasLinkablePlans) {
+                    TextButton(
+                      onClick = { activeLinkPlanItem = item },
+                      modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("inbox_link_plan_${item.id}"),
+                    ) {
+                      Icon(Icons.Rounded.Link, contentDescription = null)
+                      Spacer(Modifier.width(6.dp))
+                      Text("Link to Plan (Bill, Goal, Equb, Debt)")
+                    }
+                  }
+                } else {
+                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Button(
+                      onClick = { openReview(item) },
+                      modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                      Text("Enter")
+                    }
+                    OutlinedButton(
+                      onClick = { onCreateTemplateFromSms(item.senderId, item.body) },
+                      modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                    ) {
+                      Text("Template")
+                    }
+                    TextButton(
+                      onClick = { onIgnorePending(item.id) },
+                      modifier = Modifier.heightIn(min = 48.dp),
+                    ) {
+                      Text("Ignore")
+                    }
+                  }
+                  OutlinedButton(
+                    onClick = {
+                      onClearAiState()
+                      activeAiAssistItem = item
+                    },
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("inbox_ai_assist_${item.id}"),
+                  ) {
+                    Icon(Icons.Rounded.AutoAwesome, contentDescription = null)
+                    Spacer(Modifier.width(6.dp))
+                    Text("Parse / Draft Template")
+                  }
+                  if (hasLinkablePlans) {
+                    TextButton(
+                      onClick = { activeLinkPlanItem = item },
+                      modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("inbox_link_plan_${item.id}"),
+                    ) {
+                      Icon(Icons.Rounded.Link, contentDescription = null)
+                      Spacer(Modifier.width(6.dp))
+                      Text("Link to Plan (Bill, Goal, Equb, Debt)")
+                    }
+                  }
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+
+  activeReviewItem?.let { item ->
+    val draft = activeAiDraft
+    val effectiveDirection = draft?.direction ?: item.parsedDirection
+    val prefillType =
+      when (effectiveDirection) {
+        SmsDirection.IN -> TransactionType.INCOME
+        SmsDirection.TRANSFER -> TransactionType.TRANSFER
+        SmsDirection.OUT, null -> TransactionType.EXPENSE
+      }
+    val effectiveAmount = draft?.amountSantim ?: item.parsedAmount
+    val effectiveFee = draft?.feeSantim ?: item.parsedFee
+    val effectiveCounterparty = draft?.counterparty ?: item.parsedCounterparty.orEmpty()
+    val effectiveReference = draft?.reference ?: item.parsedReference.orEmpty()
+    val effectiveNote =
+      if (draft?.note != null) "${draft.note} (${item.senderId})"
+      else "From ${item.senderId}"
+
+    TransactionEditorSheet(
+      existing = null,
+      accounts = uiState.activeAccounts.ifEmpty { uiState.accounts },
+      categories = uiState.categories,
+      titleOverride = if (draft != null) "Confirm AI-Parsed Entry" else "Confirm SMS Entry",
+      saveLabelOverride = "Confirm & Save",
+      prefillType = prefillType,
+      prefillAmountText = effectiveAmount?.let { MoneyMath.santimToInputString(it) }.orEmpty(),
+      prefillFeeText = effectiveFee?.takeIf { it > 0L }?.let { MoneyMath.santimToInputString(it) }.orEmpty(),
+      prefillAccountId = item.suggestedAccountId,
+      prefillCategoryId = suggestedCategoryId,
+      prefillCounterparty = effectiveCounterparty,
+      prefillReference = effectiveReference,
+      prefillNote = effectiveNote,
+      prefillOccurredAt = item.receivedAt,
+      onLookupLastCategory = onLookupLastCategory,
+      onDismiss = {
+        activeReviewItem = null
+        activeAiDraft = null
+      },
+      onSave = { _, accId, toAccId, type, amount, fee, catId, counterparty, note, occurredAt, ref ->
+        onConfirmPending(item.id, accId, toAccId, type, amount, fee, catId, counterparty, note, occurredAt, ref)
+      },
+    )
+  }
+
+  activeAiAssistItem?.let { item ->
+    AiSmsAssistDialog(
+      pendingSms = item,
+      aiState = aiSmsState,
+      onParseSms = {
+        onAiParseSms(item) { parsed ->
+          activeAiAssistItem = null
+          openReview(item, aiDraft = parsed)
+        }
+      },
+      onDraftTemplate = {
+        onAiDraftTemplate(item) { drafted ->
+          activeAiAssistItem = null
+          onOpenDraftedTemplate(item.senderId, item.body, drafted)
+        }
+      },
+      onDismiss = {
+        onClearAiState()
+        activeAiAssistItem = null
+      },
+    )
+  }
+
+  activeLinkPlanItem?.let { item ->
+    LinkSmsToPlanDialog(
+      pendingSms = item,
+      uiState = uiState,
+      onConfirm = onConfirmWithPlanLink,
+      onDismiss = { activeLinkPlanItem = null },
+    )
+  }
+}

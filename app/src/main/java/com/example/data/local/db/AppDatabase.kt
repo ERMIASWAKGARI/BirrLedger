@@ -1,0 +1,90 @@
+package com.example.data.local.db
+
+import android.content.Context
+import androidx.room.Database
+import androidx.room.Room
+import androidx.room.RoomDatabase
+import androidx.room.TypeConverters
+import androidx.sqlite.db.SupportSQLiteDatabase
+import com.example.data.local.db.dao.AccountDao
+import com.example.data.local.db.dao.BackupDao
+import com.example.data.local.db.dao.CategoryDao
+import com.example.data.local.db.dao.PlansDao
+import com.example.data.local.db.dao.SmsDao
+import com.example.data.local.db.dao.TransactionDao
+import com.example.data.local.entity.AccountEntity
+import com.example.data.local.entity.BillEntity
+import com.example.data.local.entity.BudgetEntity
+import com.example.data.local.entity.CategoryEntity
+import com.example.data.local.entity.DebtEntity
+import com.example.data.local.entity.DebtRepaymentEntity
+import com.example.data.local.entity.EqubEntity
+import com.example.data.local.entity.EqubPaymentEntity
+import com.example.data.local.entity.PendingSmsEntity
+import com.example.data.local.entity.SavingsContributionEntity
+import com.example.data.local.entity.SavingsGoalEntity
+import com.example.data.local.entity.SmsTemplateEntity
+import com.example.data.local.entity.TransactionEntity
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+
+@Database(
+  entities = [
+    AccountEntity::class,
+    CategoryEntity::class,
+    TransactionEntity::class,
+    SmsTemplateEntity::class,
+    PendingSmsEntity::class,
+    BudgetEntity::class,
+    BillEntity::class,
+    SavingsGoalEntity::class,
+    SavingsContributionEntity::class,
+    EqubEntity::class,
+    EqubPaymentEntity::class,
+    DebtEntity::class,
+    DebtRepaymentEntity::class,
+  ],
+  version = 1,
+  exportSchema = true,
+)
+@TypeConverters(Converters::class)
+abstract class AppDatabase : RoomDatabase() {
+  abstract fun accountDao(): AccountDao
+  abstract fun categoryDao(): CategoryDao
+  abstract fun transactionDao(): TransactionDao
+  abstract fun smsDao(): SmsDao
+  abstract fun plansDao(): PlansDao
+  abstract fun backupDao(): BackupDao
+
+  companion object {
+    const val DB_NAME = "birr_ledger.db"
+
+    @Volatile private var INSTANCE: AppDatabase? = null
+
+    fun getInstance(context: Context): AppDatabase =
+      INSTANCE
+        ?: synchronized(this) {
+          INSTANCE
+            ?: buildDatabase(context.applicationContext).also { INSTANCE = it }
+        }
+
+    private fun buildDatabase(appContext: Context): AppDatabase {
+      lateinit var db: AppDatabase
+      db =
+        Room.databaseBuilder(appContext, AppDatabase::class.java, DB_NAME)
+          .addCallback(
+            object : Callback() {
+              override fun onCreate(sqliteDb: SupportSQLiteDatabase) {
+                super.onCreate(sqliteDb)
+                CoroutineScope(Dispatchers.IO).launch {
+                  db.categoryDao().insertAllIgnore(DefaultSeedData.defaultCategories)
+                }
+              }
+            }
+          )
+          .build()
+      return db
+    }
+  }
+}

@@ -1,0 +1,46 @@
+# Gradle & Kotlin
+.gradle/
+.kotlin/
+/build/
+app/build/
+.build-outputs/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# Local IDE & OS files
+*.iml
+/.idea/
+.DS_Store
+Thumbs.db
+local.properties
+/local.properties
+*.log
+*.hprof
+
+# Secrets & Environment
+.env
+.env.*
+!.env.example
+keystore.properties
+
+# Signing keys (NEVER commit upload/release keys to GitHub)
+*.jks
+*.keystore
+*.keystore.base64
+*.p12
+*.pfx
+*.pepk
+debug.keystore
+my-upload-key.jks
+
+# Build outputs
+*.apk
+*.aab
+*.ap_
+*.dex
+app/release/
+app/debug/
+
+# AI Studio local preview artifacts
+.android-preview/

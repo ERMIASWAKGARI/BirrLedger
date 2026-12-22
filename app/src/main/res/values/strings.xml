@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BirrLedger</string>
+    <string name="nav_home">Home</string>
+    <string name="nav_transactions">Transactions</string>
+    <string name="nav_budget">Budget</string>
+    <string name="nav_plans">Plans</string>
+    <string name="nav_more">More</string>
+    <string name="quick_add_entry">Add Entry</string>
+    <string name="lock_title">BirrLedger is Locked</string>
+    <string name="lock_subtitle">Unlock with your fingerprint, face, or device PIN to view your finances.</string>
+    <string name="lock_button">Unlock</string>
+</resources>
