@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -76,7 +75,7 @@ fun MoreScreen(
           HorizontalDivider(Modifier.padding(start = 70.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
           LedgerListRow(
             title = "Categories",
-            subtitle = "${uiState.categories.count { !it.archived }} active expense & income categories",
+            subtitle = "${uiState.categories.count { !it.archived }} categories",
             icon = Icons.Rounded.Category,
             iconTint = MaterialTheme.colorScheme.secondary,
             onClick = onOpenCategories,
@@ -124,7 +123,7 @@ fun MoreScreen(
           HorizontalDivider(Modifier.padding(start = 70.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
           LedgerListRow(
             title = "SMS Formats",
-            subtitle = "${uiState.smsTemplates.size} user-editable template(s)",
+            subtitle = "${uiState.smsTemplates.size} template(s)",
             icon = Icons.Rounded.Sms,
             iconTint = MaterialTheme.colorScheme.secondary,
             onClick = onOpenSmsTemplates,
@@ -144,7 +143,7 @@ fun MoreScreen(
           HorizontalDivider(Modifier.padding(start = 70.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
           LedgerListRow(
             title = "SMS Permission",
-            subtitle = "Plain explanation & RECEIVE_SMS settings",
+            subtitle = "Manage SMS alert access",
             icon = Icons.Rounded.Security,
             iconTint = MaterialTheme.colorScheme.primary,
             onClick = onOpenSmsPermissions,
@@ -182,7 +181,7 @@ fun MoreScreen(
                     uiState.settings.budgetAlertsEnabled,
                   ).count { it }
                 if (activeCount == 0) append("All reminders off · Tap to configure")
-                else append("$activeCount reminder type(s) on · Survives reboot")
+                else append("$activeCount reminder type(s) active")
               },
             icon = Icons.Rounded.NotificationsActive,
             iconTint = MaterialTheme.colorScheme.primary,
@@ -193,7 +192,7 @@ fun MoreScreen(
           HorizontalDivider(Modifier.padding(start = 70.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
           LedgerListRow(
             title = "Export & Restore",
-            subtitle = "Encrypted JSON backup, CSV export, validated restore",
+            subtitle = "Back up or restore your data",
             icon = Icons.Rounded.Backup,
             iconTint = MaterialTheme.colorScheme.secondary,
             onClick = onOpenExportRestore,
@@ -202,15 +201,6 @@ fun MoreScreen(
           )
         }
       }
-    }
-
-    item {
-      Text(
-        text = "BirrLedger · Local-first · RECEIVE_SMS only · AI runs only when tapped",
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-        modifier = Modifier.fillMaxWidth().padding(horizontal = 4.dp),
-      )
     }
   }
 }

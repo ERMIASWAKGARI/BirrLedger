@@ -234,9 +234,26 @@ fun TransactionEditorSheet(
   prefillReference: String = "",
   prefillNote: String = "",
   prefillOccurredAt: Long? = null,
+  accountBalances: Map<Long, Long> = emptyMap(),
+  reportedBalanceSantim: Long? = null,
+  initialAutoAdjustToReportedBalance: Boolean = false,
   onLookupLastCategory: suspend (String?) -> Long?,
   onDismiss: () -> Unit,
   onDelete: ((Long) -> Unit)? = null,
+  onSaveWithReconciliation: (suspend (
+    id: Long,
+    accountId: Long,
+    toAccountId: Long?,
+    type: TransactionType,
+    amountSantim: Long,
+    feeSantim: Long,
+    categoryId: Long?,
+    counterparty: String?,
+    note: String?,
+    occurredAt: Long,
+    reference: String?,
+    adjustToReportedBalance: Long?,
+  ) -> LedgerResult<Long>)? = null,
   onSave: suspend (
     id: Long,
     accountId: Long,
@@ -304,6 +321,27 @@ fun TransactionEditorSheet(
   var confirmDelete by remember { mutableStateOf(false) }
   var errorText by remember { mutableStateOf<String?>(null) }
   var isSaving by remember { mutableStateOf(false) }
+  var autoAdjustToSms by remember { mutableStateOf(initialAutoAdjustToReportedBalance) }
+
+  val liveReconciliation =
+    remember(reportedBalanceSantim, selectedAccountId, selectedType, amountText, feeText, accountBalances) {
+      val target = reportedBalanceSantim ?: return@remember null
+      val accId = selectedAccountId ?: return@remember null
+      val currentBal = accountBalances[accId] ?: return@remember null
+      val draftAmount = MoneyMath.parseEtbToSantim(amountText) ?: 0L
+      val draftFee = if (feeText.isBlank()) 0L else (MoneyMath.parseEtbToSantim(feeText) ?: 0L)
+      val delta = com.example.domain.ledger.BalanceCalculator.projectedSourceDelta(
+        type = selectedType,
+        amountSantim = draftAmount,
+        feeSantim = draftFee,
+      )
+      com.example.domain.ledger.BalanceCalculator.checkPendingSmsDiscrepancy(
+        accountId = accId,
+        currentBalance = currentBal,
+        txDeltaOnSourceAccount = delta,
+        reportedBalance = target,
+      )
+    }
 
   // Auto-prefill last-used category when counterparty matches previous entry (only on new entry)
   LaunchedEffect(counterparty) {
@@ -481,6 +519,58 @@ fun TransactionEditorSheet(
         modifier = Modifier.fillMaxWidth().testTag("tx_note_input"),
       )
 
+      if (liveReconciliation != null) {
+        Spacer(Modifier.height(12.dp))
+        val matches = !liveReconciliation.hasDiscrepancy
+        androidx.compose.material3.Surface(
+          shape = androidx.compose.foundation.shape.RoundedCornerShape(14.dp),
+          color =
+            if (matches) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f)
+            else MaterialTheme.colorScheme.secondaryContainer,
+          modifier = Modifier.fillMaxWidth().testTag("tx_sms_reconciliation_card"),
+        ) {
+          Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+            if (matches) {
+              Text(
+                text = "Matches SMS remaining balance after save (${MoneyMath.formatEtb(liveReconciliation.reportedBalance)})",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onPrimaryContainer,
+              )
+            } else {
+              Text(
+                text = "Prior balance gap after this entry: ${MoneyMath.formatEtb(liveReconciliation.difference, showPlusSign = true)}",
+                style = MaterialTheme.typography.labelLarge,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+              )
+              Text(
+                text = "After save: ${MoneyMath.formatEtb(liveReconciliation.calculatedBalance)} · SMS says: ${MoneyMath.formatEtb(liveReconciliation.reportedBalance)}",
+                style = MaterialTheme.typography.bodySmall,
+                color = MaterialTheme.colorScheme.onSecondaryContainer,
+              )
+              if (onSaveWithReconciliation != null) {
+                Row(
+                  modifier = Modifier.fillMaxWidth().padding(top = 4.dp),
+                  verticalAlignment = Alignment.CenterVertically,
+                  horizontalArrangement = Arrangement.SpaceBetween,
+                ) {
+                  Text(
+                    text = "Also add adjustment to match SMS",
+                    style = MaterialTheme.typography.bodySmall,
+                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                  )
+                  androidx.compose.material3.Switch(
+                    checked = autoAdjustToSms,
+                    onCheckedChange = { autoAdjustToSms = it },
+                    modifier = Modifier.testTag("tx_auto_adjust_switch"),
+                  )
+                }
+              }
+            }
+          }
+        }
+      }
+
       if (errorText != null) {
         Spacer(Modifier.height(10.dp))
         Text(
@@ -506,20 +596,40 @@ fun TransactionEditorSheet(
             else -> {
               isSaving = true
               scope.launch {
+                val targetBalance =
+                  if (autoAdjustToSms && liveReconciliation?.hasDiscrepancy == true) reportedBalanceSantim
+                  else null
                 val res =
-                  onSave(
-                    existing?.id ?: 0L,
-                    accId,
-                    if (selectedType == TransactionType.TRANSFER) selectedToAccountId else null,
-                    selectedType,
-                    amountSantim,
-                    feeSantim,
-                    if (selectedType == TransactionType.TRANSFER) null else selectedCategoryId,
-                    counterparty.ifBlank { null },
-                    note.ifBlank { null },
-                    occurredAt,
-                    reference.ifBlank { null },
-                  )
+                  if (onSaveWithReconciliation != null) {
+                    onSaveWithReconciliation(
+                      existing?.id ?: 0L,
+                      accId,
+                      if (selectedType == TransactionType.TRANSFER) selectedToAccountId else null,
+                      selectedType,
+                      amountSantim,
+                      feeSantim,
+                      if (selectedType == TransactionType.TRANSFER) null else selectedCategoryId,
+                      counterparty.ifBlank { null },
+                      note.ifBlank { null },
+                      occurredAt,
+                      reference.ifBlank { null },
+                      targetBalance,
+                    )
+                  } else {
+                    onSave(
+                      existing?.id ?: 0L,
+                      accId,
+                      if (selectedType == TransactionType.TRANSFER) selectedToAccountId else null,
+                      selectedType,
+                      amountSantim,
+                      feeSantim,
+                      if (selectedType == TransactionType.TRANSFER) null else selectedCategoryId,
+                      counterparty.ifBlank { null },
+                      note.ifBlank { null },
+                      occurredAt,
+                      reference.ifBlank { null },
+                    )
+                  }
                 isSaving = false
                 if (res is LedgerResult.Success) onDismiss()
                 else if (res is LedgerResult.Error) errorText = res.message

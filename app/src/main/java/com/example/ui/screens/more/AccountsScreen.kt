@@ -260,7 +260,7 @@ private fun AccountEditorSheet(
           openingText = it
           errorText = null
         },
-        label = "Opening Balance (optional, defaults to 0.00)",
+        label = "Opening Balance (optional)",
         testTag = "account_opening_balance_input",
       )
 
@@ -268,8 +268,8 @@ private fun AccountEditorSheet(
       OutlinedTextField(
         value = senderIds,
         onValueChange = { senderIds = it },
-        label = { Text("SMS Sender IDs (comma or newline separated)") },
-        supportingText = { Text("Optional. Used in the SMS capture phase; never hardcoded.") },
+        label = { Text("SMS Sender IDs") },
+        supportingText = { Text("Optional. Used to match incoming SMS alerts.") },
         maxLines = 3,
         modifier = Modifier.fillMaxWidth().testTag("account_senders_input"),
       )

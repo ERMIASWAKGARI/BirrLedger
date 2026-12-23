@@ -15,28 +15,31 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 class ReminderReceiver : BroadcastReceiver() {
   override fun onReceive(context: Context, intent: Intent) {
     val action = intent.action ?: return
     val app = context.applicationContext as? BirrLedgerApp ?: return
+    val appContext = context.applicationContext
     val pendingResult = goAsync()
 
     CoroutineScope(Dispatchers.IO).launch {
       try {
-        val settings = app.container.settingsDataStore.settings.first()
+        withTimeoutOrNull(8_500L) {
+          val settings = app.container.settingsDataStore.settings.first()
         when (action) {
           ReminderScheduler.ACTION_DAILY_CASH_REMINDER -> {
             if (settings.dailyCashReminderEnabled) {
               NotificationHelper.showReminderNotification(
-                context = context,
+                context = appContext,
                 notificationId = NotificationHelper.NOTIFICATION_ID_DAILY_CASH,
                 title = "Log today's cash spending",
                 content = "Tap to quickly record any cash purchases you made today.",
                 targetTabExtra = NotificationHelper.TARGET_QUICK_ADD,
               )
               ReminderScheduler.scheduleDaily(
-                context = context,
+                context = appContext,
                 action = ReminderScheduler.ACTION_DAILY_CASH_REMINDER,
                 requestCode = 3101,
                 hour = settings.dailyReminderHour,
@@ -117,8 +120,10 @@ class ReminderReceiver : BroadcastReceiver() {
             if (settings.budgetAlertsEnabled) {
               val now = System.currentTimeMillis()
               val period = BudgetCalculator.currentPeriod(now, settings.paydayStartDay)
-              val txs = app.container.database.transactionDao().getAllOnce().map { it.toRecord() }
-              val periodTxs = txs.filter { it.occurredAt in period.startMillis until period.endMillisExclusive }
+              val periodTxs =
+                app.container.database.transactionDao()
+                  .getInRangeOnce(period.startMillis, period.endMillisExclusive)
+                  .map { it.toRecord() }
               val summary = BalanceCalculator.summarizePeriod(periodTxs)
               val feesCatId = app.container.database.categoryDao().getFeesCategory()?.id
               val spendingByCat = BalanceCalculator.spendingByCategory(periodTxs, feesCatId)
@@ -158,7 +163,7 @@ class ReminderReceiver : BroadcastReceiver() {
               settings.billsEqubRemindersEnabled || settings.debtRemindersEnabled || settings.budgetAlertsEnabled
             if (needsMorningCheck) {
               ReminderScheduler.scheduleDaily(
-                context = context,
+                context = appContext,
                 action = ReminderScheduler.ACTION_DUE_DATES_CHECK,
                 requestCode = 3102,
                 hour = ReminderScheduler.DUE_CHECK_HOUR,
@@ -167,6 +172,7 @@ class ReminderReceiver : BroadcastReceiver() {
               )
             }
           }
+        }
         }
       } finally {
         pendingResult.finish()

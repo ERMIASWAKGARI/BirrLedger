@@ -18,28 +18,32 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 
 class AppContainer(application: Application) {
-  val database: AppDatabase = AppDatabase.getInstance(application)
-  val settingsDataStore: SettingsDataStore = SettingsDataStore(application)
-  val repository: LedgerRepository =
+  val database: AppDatabase by lazy { AppDatabase.getInstance(application) }
+  val settingsDataStore: SettingsDataStore by lazy { SettingsDataStore(application) }
+  val repository: LedgerRepository by lazy {
     LedgerRepository(
+      database = database,
       accountDao = database.accountDao(),
       categoryDao = database.categoryDao(),
       transactionDao = database.transactionDao(),
       smsDao = database.smsDao(),
       plansDao = database.plansDao(),
     )
-  val plansRepository: PlansRepository =
+  }
+  val plansRepository: PlansRepository by lazy {
     PlansRepository(
       plansDao = database.plansDao(),
       transactionDao = database.transactionDao(),
       smsDao = database.smsDao(),
     )
-  val backupRepository: BackupRepository =
+  }
+  val backupRepository: BackupRepository by lazy {
     BackupRepository(
       database = database,
       settingsDataStore = settingsDataStore,
     )
-  val lockManager: AppLockManager = AppLockManager()
+  }
+  val lockManager: AppLockManager by lazy { AppLockManager() }
   val aiSmsAssistant: AiSmsAssistant by lazy { FirebaseAiSmsAssistant() }
 }
 
@@ -55,6 +59,7 @@ class BirrLedgerApp : Application() {
     NotificationHelper.ensureChannels(this)
     appScope.launch {
       container.repository.ensureDefaultCategories()
+      container.repository.pruneOldIgnoredSms()
       val settings = container.settingsDataStore.settings.first()
       ReminderScheduler.syncAll(this@BirrLedgerApp, settings)
     }

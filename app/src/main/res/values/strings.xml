@@ -2,7 +2,7 @@
 <resources>
     <string name="app_name">BirrLedger</string>
     <string name="nav_home">Home</string>
-    <string name="nav_transactions">Transactions</string>
+    <string name="nav_transactions">History</string>
     <string name="nav_budget">Budget</string>
     <string name="nav_plans">Plans</string>
     <string name="nav_more">More</string>

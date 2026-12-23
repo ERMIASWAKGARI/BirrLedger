@@ -4,11 +4,15 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
@@ -28,6 +32,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.domain.ledger.MonthlyCashFlowPoint
 import com.example.domain.money.MoneyMath
 import com.example.ui.theme.LocalLedgerColors
@@ -47,63 +52,93 @@ fun CategoryDonutChart(
   slices: List<CategorySlice>,
   totalSantim: Long,
   modifier: Modifier = Modifier,
+  centerLabel: String = "Spent",
 ) {
   val trackColor = MaterialTheme.colorScheme.surfaceVariant
   val safeTotal = totalSantim.coerceAtLeast(1L)
 
+  val totalText = MoneyMath.formatEtb(totalSantim, includeCurrency = false)
+
   Column(modifier = modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally) {
-    Box(contentAlignment = Alignment.Center, modifier = Modifier.size(188.dp)) {
-      Canvas(modifier = Modifier.size(188.dp)) {
-        val strokeWidth = 26.dp.toPx()
-        val inset = strokeWidth / 2f
-        val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
-        val topLeft = Offset(inset, inset)
+    BoxWithConstraints(
+      modifier = Modifier.fillMaxWidth(),
+      contentAlignment = Alignment.Center,
+    ) {
+      val diameter = minOf(maxWidth, 188.dp).coerceAtLeast(136.dp)
+      val strokeDp = (diameter * 0.14f).coerceIn(18.dp, 26.dp)
+      val totalStyle =
+        when {
+          diameter < 156.dp || totalText.length > 10 ->
+            MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum", fontSize = 14.sp)
+          totalText.length > 8 ->
+            MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum")
+          else ->
+            MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum")
+        }
 
-        drawArc(
-          color = trackColor,
-          startAngle = 0f,
-          sweepAngle = 360f,
-          useCenter = false,
-          topLeft = topLeft,
-          size = arcSize,
-          style = Stroke(width = strokeWidth),
-        )
+      Box(contentAlignment = Alignment.Center, modifier = Modifier.size(diameter)) {
+        Canvas(modifier = Modifier.size(diameter)) {
+          val strokeWidth = strokeDp.toPx()
+          val inset = strokeWidth / 2f
+          val arcSize = Size(size.width - strokeWidth, size.height - strokeWidth)
+          val topLeft = Offset(inset, inset)
 
-        var startAngle = -90f
-        val gap = if (slices.size > 1) 2.5f else 0f
-        for (slice in slices) {
-          val sweep = (slice.amountSantim.toFloat() / safeTotal.toFloat()) * 360f
-          val visibleSweep = (sweep - gap).coerceAtLeast(1f)
           drawArc(
-            color = slice.color,
-            startAngle = startAngle,
-            sweepAngle = visibleSweep,
+            color = trackColor,
+            startAngle = 0f,
+            sweepAngle = 360f,
             useCenter = false,
             topLeft = topLeft,
             size = arcSize,
-            style = Stroke(width = strokeWidth, cap = StrokeCap.Butt),
+            style = Stroke(width = strokeWidth),
           )
-          startAngle += sweep
-        }
-      }
 
-      Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        Text(
-          text = "Spent",
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-        Text(
-          text = MoneyMath.formatEtb(totalSantim, includeCurrency = false),
-          style = MaterialTheme.typography.titleLarge.copy(fontFeatureSettings = "tnum"),
-          fontWeight = FontWeight.Bold,
-          maxLines = 1,
-        )
-        Text(
-          text = MoneyMath.CURRENCY_CODE,
-          style = MaterialTheme.typography.labelSmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+          var startAngle = -90f
+          val gap = if (slices.size > 1) 2.5f else 0f
+          for (slice in slices) {
+            val sweep = (slice.amountSantim.toFloat() / safeTotal.toFloat()) * 360f
+            val visibleSweep = (sweep - gap).coerceAtLeast(1f)
+            drawArc(
+              color = slice.color,
+              startAngle = startAngle,
+              sweepAngle = visibleSweep,
+              useCenter = false,
+              topLeft = topLeft,
+              size = arcSize,
+              style = Stroke(width = strokeWidth, cap = StrokeCap.Butt),
+            )
+            startAngle += sweep
+          }
+        }
+
+        Column(
+          horizontalAlignment = Alignment.CenterHorizontally,
+          modifier = Modifier.padding(horizontal = strokeDp + 10.dp),
+        ) {
+          Text(
+            text = centerLabel,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+          )
+          Text(
+            text = totalText,
+            style = totalStyle,
+            fontWeight = FontWeight.Bold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+          )
+          Text(
+            text = MoneyMath.CURRENCY_CODE,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
+          )
+        }
       }
     }
 
@@ -128,12 +163,17 @@ fun CategoryDonutChart(
             text = "${pct}%",
             style = MaterialTheme.typography.labelMedium.copy(fontFeatureSettings = "tnum"),
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            softWrap = false,
           )
           Spacer(Modifier.width(10.dp))
           Text(
             text = MoneyMath.formatEtb(slice.amountSantim, includeCurrency = false),
             style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
             fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
           )
         }
       }
@@ -144,6 +184,7 @@ fun CategoryDonutChart(
 /**
  * Six-month grouped Income vs Spending bar chart drawn in Compose Canvas.
  */
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun SixMonthIncomeExpenseChart(
   points: List<MonthlyCashFlowPoint>,
@@ -155,12 +196,16 @@ fun SixMonthIncomeExpenseChart(
     points.maxOfOrNull { maxOf(it.incomeSantim, it.spendingSantim) }?.coerceAtLeast(1L) ?: 1L
 
   Column(modifier = modifier.fillMaxWidth()) {
-    Row(
+    FlowRow(
       modifier = Modifier.fillMaxWidth(),
       horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically,
+      verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-      Row(horizontalArrangement = Arrangement.spacedBy(14.dp), verticalAlignment = Alignment.CenterVertically) {
+      Row(
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier.padding(end = 12.dp),
+      ) {
         LegendDot(color = ledgerColors.income, label = "Income")
         LegendDot(color = ledgerColors.expense, label = "Spending")
       }
@@ -168,6 +213,8 @@ fun SixMonthIncomeExpenseChart(
         text = "Peak ${MoneyMath.formatEtb(maxValue, includeCurrency = false)}",
         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
+        maxLines = 1,
+        softWrap = false,
       )
     }
 
@@ -225,6 +272,9 @@ fun SixMonthIncomeExpenseChart(
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.weight(1f),
           textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+          maxLines = 1,
+          softWrap = false,
+          overflow = TextOverflow.Ellipsis,
         )
       }
     }

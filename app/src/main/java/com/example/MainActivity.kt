@@ -2,12 +2,15 @@ package com.example
 
 import android.content.Intent
 import android.os.Bundle
+import android.view.WindowManager
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -57,10 +60,20 @@ class MainActivity : FragmentActivity() {
     }
   }
 
+  private fun setSecureWindow(enabled: Boolean) {
+    if (enabled) {
+      window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    } else {
+      window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+    }
+  }
+
   override fun onCreate(savedInstanceState: Bundle?) {
     super.onCreate(savedInstanceState)
     // Must run before setContent, ViewModels, or any Firebase operation so debug token extras are saved.
     configureAppCheck(this, intent)
+    // Protect recent-apps thumbnail and screenshots immediately until preferences resolve.
+    setSecureWindow(true)
     enableEdgeToEdge()
     consumeNavigationExtras(intent)
 
@@ -70,6 +83,12 @@ class MainActivity : FragmentActivity() {
       var lockError by remember { mutableStateOf<String?>(null) }
       val inboxSignal by openInboxSignal
       val targetSignal by openTargetSignal
+
+      LaunchedEffect(uiState.isLoaded, uiState.settings.appLockEnabled, isLocked) {
+        if (uiState.isLoaded) {
+          setSecureWindow(uiState.settings.appLockEnabled || isLocked)
+        }
+      }
 
       val darkTheme =
         when (uiState.settings.themeMode) {
@@ -99,22 +118,35 @@ class MainActivity : FragmentActivity() {
         }
       }
 
-      LaunchedEffect(isLocked) {
-        if (isLocked) triggerUnlock()
+      LaunchedEffect(uiState.isLoaded, isLocked, uiState.settings.appLockEnabled) {
+        if (uiState.isLoaded && isLocked && uiState.settings.appLockEnabled) {
+          triggerUnlock()
+        }
       }
 
       BirrLedgerTheme(darkTheme = darkTheme) {
         Box(modifier = Modifier.fillMaxSize()) {
-          BirrLedgerAppShell(
-            viewModel = viewModel,
-            openInboxSignal = inboxSignal,
-            openTargetSignal = targetSignal,
-          )
-          if (isLocked && uiState.settings.appLockEnabled) {
-            LockScreen(
-              errorMessage = lockError,
-              onUnlockClick = { triggerUnlock() },
-            )
+          when {
+            !uiState.isLoaded -> {
+              // Avoid flashing balances or transactions before app-lock preference finishes loading.
+              Surface(
+                modifier = Modifier.fillMaxSize(),
+                color = MaterialTheme.colorScheme.background,
+              ) {}
+            }
+            isLocked && uiState.settings.appLockEnabled -> {
+              LockScreen(
+                errorMessage = lockError,
+                onUnlockClick = { triggerUnlock() },
+              )
+            }
+            else -> {
+              BirrLedgerAppShell(
+                viewModel = viewModel,
+                openInboxSignal = inboxSignal,
+                openTargetSignal = targetSignal,
+              )
+            }
           }
         }
       }

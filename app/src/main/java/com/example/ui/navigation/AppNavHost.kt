@@ -1,8 +1,13 @@
 package com.example.ui.navigation
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.outlined.AccountBalanceWallet
 import androidx.compose.material.icons.outlined.Home
@@ -17,8 +22,11 @@ import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material3.FloatingActionButton
 import androidx.compose.material3.Icon
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.NavigationBar
 import androidx.compose.material3.NavigationBarItem
+import androidx.compose.material3.NavigationRail
+import androidx.compose.material3.NavigationRailItem
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
@@ -29,10 +37,14 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.navigation.NavDestination.Companion.hierarchy
 import androidx.navigation.NavGraph.Companion.findStartDestination
@@ -174,53 +186,111 @@ fun BirrLedgerAppShell(
   val currentDestination = navBackStackEntry?.destination
   val isTopLevelTab = bottomTabs.any { tab -> currentDestination?.hierarchy?.any { it.route == tab.route } == true }
 
-  Scaffold(
-    snackbarHost = { SnackbarHost(snackbarHostState) },
-    bottomBar = {
-      if (isTopLevelTab) {
-        NavigationBar {
-          bottomTabs.forEach { tab ->
-            val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
-            NavigationBarItem(
-              selected = selected,
-              onClick = {
-                navController.navigate(tab.route) {
-                  popUpTo(navController.graph.findStartDestination().id) { saveState = true }
-                  launchSingleTop = true
-                  restoreState = true
-                }
-              },
-              icon = {
-                Icon(
-                  imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                  contentDescription = stringResource(tab.labelRes),
-                )
-              },
-              label = { Text(stringResource(tab.labelRes), maxLines = 1) },
-              modifier = Modifier.testTag(tab.testTag),
-            )
+  BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+    val useNavRail = maxWidth >= 600.dp
+    val isUltraCompact = maxWidth < 360.dp
+    val navLabelStyle =
+      if (isUltraCompact) MaterialTheme.typography.labelSmall.copy(fontSize = 10.sp, lineHeight = 12.sp)
+      else MaterialTheme.typography.labelSmall
+
+    Scaffold(
+      snackbarHost = { SnackbarHost(snackbarHostState) },
+      bottomBar = {
+        if (isTopLevelTab && !useNavRail) {
+          NavigationBar {
+            bottomTabs.forEach { tab ->
+              val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+              NavigationBarItem(
+                selected = selected,
+                onClick = {
+                  navController.navigate(tab.route) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                  }
+                },
+                icon = {
+                  Icon(
+                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                    contentDescription = stringResource(tab.labelRes),
+                  )
+                },
+                label = {
+                  Text(
+                    text = stringResource(tab.labelRes),
+                    style = navLabelStyle,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                },
+                modifier = Modifier.testTag(tab.testTag),
+              )
+            }
           }
         }
-      }
-    },
-    floatingActionButton = {
-      if (isTopLevelTab) {
-        FloatingActionButton(
-          onClick = {
-            editingTransaction = null
-            prefillAmount = ""
-            prefillCategoryId = null
-            showQuickSheet = true
-          },
-          modifier = Modifier.testTag("quick_add_fab"),
-        ) {
-          Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.quick_add_entry))
+      },
+      floatingActionButton = {
+        if (isTopLevelTab) {
+          FloatingActionButton(
+            onClick = {
+              editingTransaction = null
+              prefillAmount = ""
+              prefillCategoryId = null
+              showQuickSheet = true
+            },
+            modifier = Modifier.testTag("quick_add_fab"),
+          ) {
+            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.quick_add_entry))
+          }
         }
-      }
-    },
-  ) { innerPadding ->
-    Box(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
-      NavHost(navController = navController, startDestination = Routes.HOME) {
+      },
+    ) { innerPadding ->
+      Row(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
+        if (isTopLevelTab && useNavRail) {
+          NavigationRail(modifier = Modifier.fillMaxHeight()) {
+            Spacer(Modifier.weight(1f))
+            bottomTabs.forEach { tab ->
+              val selected = currentDestination?.hierarchy?.any { it.route == tab.route } == true
+              NavigationRailItem(
+                selected = selected,
+                onClick = {
+                  navController.navigate(tab.route) {
+                    popUpTo(navController.graph.findStartDestination().id) { saveState = true }
+                    launchSingleTop = true
+                    restoreState = true
+                  }
+                },
+                icon = {
+                  Icon(
+                    imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                    contentDescription = stringResource(tab.labelRes),
+                  )
+                },
+                label = {
+                  Text(
+                    text = stringResource(tab.labelRes),
+                    style = MaterialTheme.typography.labelSmall,
+                    maxLines = 1,
+                    softWrap = false,
+                    overflow = TextOverflow.Ellipsis,
+                  )
+                },
+                modifier = Modifier.testTag(tab.testTag),
+              )
+            }
+            Spacer(Modifier.weight(1f))
+          }
+        }
+        Box(
+          modifier = Modifier.weight(1f).fillMaxHeight(),
+          contentAlignment = Alignment.TopCenter,
+        ) {
+          NavHost(
+            navController = navController,
+            startDestination = Routes.HOME,
+            modifier = Modifier.fillMaxSize().widthIn(max = 760.dp),
+          ) {
         composable(Routes.HOME) {
           HomeScreen(
             uiState = uiState,
@@ -276,6 +346,7 @@ fun BirrLedgerAppShell(
             onSaveBudget = viewModel::saveBudget,
             onDeleteBudget = viewModel::deleteBudget,
             onSetPaydayDay = viewModel::setPaydayStartDay,
+            onSaveCategory = viewModel::saveCategory,
           )
         }
         composable(Routes.PLANS) {
@@ -389,7 +460,6 @@ fun BirrLedgerAppShell(
             onConfirmPending = viewModel::confirmPendingSms,
             onConfirmWithPlanLink = viewModel::confirmSmsWithPlanLink,
             onIgnorePending = viewModel::ignorePendingSms,
-            onRecordAdjustment = viewModel::saveBalanceAdjustment,
           )
         }
         composable(Routes.SMS_TEMPLATES) {
@@ -429,6 +499,8 @@ fun BirrLedgerAppShell(
             onBack = { navController.popBackStack() },
             onOpenPasteSms = { navController.navigate(Routes.PASTE_SMS) },
           )
+        }
+          }
         }
       }
     }

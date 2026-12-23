@@ -391,7 +391,7 @@ fun SmsTemplateEditorSheet(
           errorText = null
         },
         label = { Text("Pattern") },
-        placeholder = { Text("DUMMY paid ETB {amount} to {counterparty} fee {fee} bal {balance} ref {reference}") },
+        placeholder = { Text("Paid ETB {amount} to {counterparty} fee {fee} bal {balance} ref {reference}") },
         minLines = 2,
         maxLines = 5,
         modifier = Modifier.fillMaxWidth().testTag("tpl_pattern_input"),
@@ -401,7 +401,7 @@ fun SmsTemplateEditorSheet(
         value = sampleBody,
         onValueChange = { sampleBody = it },
         label = { Text("Sample SMS for Live Preview") },
-        placeholder = { Text("Paste a real message or DUMMY test sample") },
+        placeholder = { Text("Paste a sample SMS message") },
         minLines = 2,
         maxLines = 5,
         modifier = Modifier.fillMaxWidth().testTag("tpl_sample_input"),

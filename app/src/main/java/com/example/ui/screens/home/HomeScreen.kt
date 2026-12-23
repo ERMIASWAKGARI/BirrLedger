@@ -5,7 +5,10 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -16,6 +19,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.rememberScrollState
@@ -35,6 +39,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
+import androidx.compose.material3.minimumInteractiveComponentSize
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -42,10 +47,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.example.data.local.entity.AccountEntity
 import com.example.data.local.entity.CategoryEntity
 import com.example.data.local.entity.TransactionEntity
@@ -62,6 +69,7 @@ import com.example.ui.theme.LocalLedgerColors
 import com.example.ui.util.DateFormatHelper
 import com.example.ui.viewmodel.LedgerUiState
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun HomeScreen(
   uiState: LedgerUiState,
@@ -119,16 +127,20 @@ fun HomeScreen(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Column {
+        Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
           Text(
             text = "BirrLedger",
             style = MaterialTheme.typography.headlineMedium,
             color = MaterialTheme.colorScheme.onBackground,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
           Text(
-            text = "${DateFormatHelper.formatMonthYear(System.currentTimeMillis())} · Offline ETB",
+            text = DateFormatHelper.formatMonthYear(System.currentTimeMillis()),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
         }
         Surface(
@@ -140,6 +152,8 @@ fun HomeScreen(
             text = "ETB",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
+            maxLines = 1,
+            softWrap = false,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
           )
         }
@@ -174,6 +188,7 @@ fun HomeScreen(
               text = "${uiState.pendingSmsCount} SMS alert(s) awaiting review · Tap to open",
               style = MaterialTheme.typography.titleSmall,
               color = MaterialTheme.colorScheme.onTertiaryContainer,
+              modifier = Modifier.weight(1f),
             )
           }
         }
@@ -200,53 +215,79 @@ fun HomeScreen(
               )
               .padding(22.dp),
         ) {
-          Column {
-            Row(
-              modifier = Modifier.fillMaxWidth(),
-              horizontalArrangement = Arrangement.SpaceBetween,
-              verticalAlignment = Alignment.CenterVertically,
-            ) {
-              Text(
-                text = "Total Balance",
-                style = MaterialTheme.typography.labelLarge,
-                color = Color.White.copy(alpha = 0.8f),
-              )
-              Text(
-                text = "Manage",
-                style = MaterialTheme.typography.labelLarge,
-                color = Color(0xFFF2C869),
-                modifier =
-                  Modifier
-                    .clip(RoundedCornerShape(8.dp))
-                    .clickable(onClick = onManageAccounts)
-                    .padding(horizontal = 8.dp, vertical = 6.dp)
-                    .testTag("home_manage_accounts"),
-              )
-            }
-            Spacer(Modifier.height(6.dp))
-            Text(
-              text = MoneyMath.formatEtb(uiState.totalBalance),
-              style = MaterialTheme.typography.displaySmall,
-              color = Color.White,
-            )
-            Spacer(Modifier.height(14.dp))
-            Row(horizontalArrangement = Arrangement.spacedBy(20.dp)) {
-              HeroStat(
-                label = "Income",
-                value = MoneyMath.formatEtb(uiState.currentPeriodSummary.income, includeCurrency = false),
-                tint = Color(0xFF9AF0CE),
-              )
-              HeroStat(
-                label = "Spending",
-                value = MoneyMath.formatEtb(uiState.currentPeriodSummary.spending, includeCurrency = false),
-                tint = Color(0xFFFFC1BA),
-              )
-              if (uiState.currentPeriodSummary.fees > 0L) {
-                HeroStat(
-                  label = "Fees",
-                  value = MoneyMath.formatEtb(uiState.currentPeriodSummary.fees, includeCurrency = false),
-                  tint = Color(0xFFF2C869),
+          BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+            val fontScale = LocalDensity.current.fontScale
+            val totalBalanceText = MoneyMath.formatEtb(uiState.totalBalance)
+            val balanceStyle =
+              when {
+                maxWidth < 270.dp || (fontScale > 1.25f && totalBalanceText.length > 11) ->
+                  MaterialTheme.typography.headlineMedium.copy(fontSize = 24.sp, lineHeight = 30.sp)
+                maxWidth < 310.dp || fontScale > 1.2f || totalBalanceText.length > 14 ->
+                  MaterialTheme.typography.headlineMedium
+                else ->
+                  MaterialTheme.typography.displaySmall
+              }
+
+            Column(modifier = Modifier.fillMaxWidth()) {
+              Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text(
+                  text = "Total Balance",
+                  style = MaterialTheme.typography.labelLarge,
+                  color = Color.White.copy(alpha = 0.8f),
+                  maxLines = 1,
+                  overflow = TextOverflow.Ellipsis,
+                  modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )
+                Text(
+                  text = "Manage",
+                  style = MaterialTheme.typography.labelLarge,
+                  color = Color(0xFFF2C869),
+                  maxLines = 1,
+                  softWrap = false,
+                  modifier =
+                    Modifier
+                      .minimumInteractiveComponentSize()
+                      .clip(RoundedCornerShape(8.dp))
+                      .clickable(onClick = onManageAccounts)
+                      .padding(horizontal = 8.dp, vertical = 6.dp)
+                      .testTag("home_manage_accounts"),
+                )
+              }
+              Spacer(Modifier.height(6.dp))
+              Text(
+                text = totalBalanceText,
+                style = balanceStyle,
+                color = Color.White,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+              )
+              Spacer(Modifier.height(14.dp))
+              FlowRow(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.spacedBy(20.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+              ) {
+                HeroStat(
+                  label = "Income",
+                  value = MoneyMath.formatEtb(uiState.currentPeriodSummary.income, includeCurrency = false),
+                  tint = Color(0xFF9AF0CE),
+                )
+                HeroStat(
+                  label = "Spending",
+                  value = MoneyMath.formatEtb(uiState.currentPeriodSummary.spending, includeCurrency = false),
+                  tint = Color(0xFFFFC1BA),
+                )
+                if (uiState.currentPeriodSummary.fees > 0L) {
+                  HeroStat(
+                    label = "Fees",
+                    value = MoneyMath.formatEtb(uiState.currentPeriodSummary.fees, includeCurrency = false),
+                    tint = Color(0xFFF2C869),
+                  )
+                }
               }
             }
           }
@@ -324,11 +365,16 @@ fun HomeScreen(
             Text(
               text = "Spending vs Budget",
               style = MaterialTheme.typography.titleLarge,
+              maxLines = 1,
+              overflow = TextOverflow.Ellipsis,
+              modifier = Modifier.weight(1f).padding(end = 8.dp),
             )
             Text(
               text = uiState.currentPeriod?.rangeLabel ?: "Day ${uiState.settings.paydayStartDay}",
               style = MaterialTheme.typography.labelSmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 1,
+              softWrap = false,
             )
           }
           Spacer(Modifier.height(10.dp))
@@ -473,10 +519,16 @@ fun HomeScreen(
         horizontalArrangement = Arrangement.SpaceBetween,
         verticalAlignment = Alignment.CenterVertically,
       ) {
-        Text("Recent Transactions", style = MaterialTheme.typography.titleLarge)
+        Text(
+          text = "Recent Transactions",
+          style = MaterialTheme.typography.titleLarge,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+          modifier = Modifier.weight(1f).padding(end = 8.dp),
+        )
         if (uiState.transactions.isNotEmpty()) {
           TextButton(onClick = onViewAllTransactions, modifier = Modifier.heightIn(min = 48.dp)) {
-            Text("See all")
+            Text("See all", maxLines = 1, softWrap = false)
           }
         }
       }
@@ -568,7 +620,7 @@ private fun AccountMiniCard(
   Card(
     shape = RoundedCornerShape(16.dp),
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    modifier = Modifier.width(156.dp).clickable(onClick = onClick),
+    modifier = Modifier.widthIn(min = 144.dp, max = 172.dp).clickable(onClick = onClick),
   ) {
     Column(modifier = Modifier.padding(14.dp)) {
       Row(verticalAlignment = Alignment.CenterVertically) {

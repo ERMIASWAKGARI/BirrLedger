@@ -20,6 +20,7 @@ object ReminderScheduler {
 
   const val DUE_CHECK_HOUR = 9
   const val DUE_CHECK_MINUTE = 0
+  private const val WINDOW_LENGTH_MS = 15L * 60L * 1000L
 
   fun syncAll(context: Context, settings: AppSettings) {
     if (settings.dailyCashReminderEnabled) {
@@ -60,7 +61,8 @@ object ReminderScheduler {
     val alarmManager = context.getSystemService(AlarmManager::class.java) ?: return
     val triggerAt = nextTriggerMillis(hour, minute, System.currentTimeMillis(), forceTomorrow)
     val pi = buildPendingIntent(context, action, requestCode)
-    alarmManager.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAt, pi)
+    // Batched 15-minute window respects Doze mode and minimizes radio/CPU wakeups while staying timely.
+    alarmManager.setWindow(AlarmManager.RTC_WAKEUP, triggerAt, WINDOW_LENGTH_MS, pi)
   }
 
   fun cancel(context: Context, action: String, requestCode: Int) {

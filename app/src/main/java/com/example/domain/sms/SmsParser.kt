@@ -58,16 +58,29 @@ sealed interface TemplateCompileResult {
  */
 object SmsParser {
   val SUPPORTED_PLACEHOLDERS = listOf("amount", "fee", "balance", "counterparty", "reference", "skip")
+  const val MAX_SENDER_LENGTH = 64
+  const val MAX_SMS_BODY_LENGTH = 4_000
+  const val MAX_PATTERN_LENGTH = 1_000
+  private const val MAX_SKIP_TOKENS = 8
+  private const val MAX_TEMPLATE_CACHE_SIZE = 64
 
   private val PLACEHOLDER_TOKEN_REGEX = Regex("\\{([a-zA-Z_]+)\\}")
+  private val WHITESPACE_RUN_REGEX = Regex("\\s+")
+  private val HEX_CHARS = "0123456789abcdef".toCharArray()
   private val MONEY_CAPTURE = "([\\d,]+(?:\\.\\d{1,2})?)"
   private val REF_CAPTURE = "([A-Za-z0-9._/-]+)"
   private val COUNTERPARTY_CAPTURE = "(.+?)"
   private val SKIP_CAPTURE = "(?:.*?)"
 
+  private val templateCache =
+    object : LinkedHashMap<String, CompiledTemplate>(32, 0.75f, true) {
+      override fun removeEldestEntry(eldest: MutableMap.MutableEntry<String, CompiledTemplate>?): Boolean =
+        size > MAX_TEMPLATE_CACHE_SIZE
+    }
+
   /** Normalizes a sender ID for case-insensitive trimmed matching. */
   fun normalizeSender(sender: String?): String =
-    sender?.trim()?.replace(Regex("\\s+"), " ")?.lowercase().orEmpty()
+    sender?.trim()?.replace(WHITESPACE_RUN_REGEX, " ")?.lowercase().orEmpty()
 
   /** Checks whether [sender] matches any user-configured sender in [knownSenders]. */
   fun isKnownSender(sender: String, knownSenders: Set<String>): Boolean {
@@ -97,33 +110,47 @@ object SmsParser {
 
   /** Computes a deterministic SHA-256 hex hash over normalized sender and whitespace-collapsed body. */
   fun computeBodyHash(sender: String, body: String): String {
-    val normSender = normalizeSender(sender)
-    val normBody = body.trim().replace(Regex("\\s+"), " ")
+    val normSender = normalizeSender(sender).take(MAX_SENDER_LENGTH)
+    val normBody = body.trim().take(MAX_SMS_BODY_LENGTH).replace(WHITESPACE_RUN_REGEX, " ")
     val payload = "$normSender\u0000$normBody".toByteArray(Charsets.UTF_8)
     val digest = MessageDigest.getInstance("SHA-256").digest(payload)
-    val sb = StringBuilder(digest.size * 2)
-    for (b in digest) {
-      sb.append(String.format("%02x", b))
+    val chars = CharArray(digest.size * 2)
+    for (i in digest.indices) {
+      val v = digest[i].toInt() and 0xFF
+      chars[i * 2] = HEX_CHARS[v ushr 4]
+      chars[i * 2 + 1] = HEX_CHARS[v and 0x0F]
     }
-    return sb.toString()
+    return String(chars)
   }
 
-  /** Compiles a user-editable template pattern into a case-insensitive Regex. */
+  /** Compiles a user-editable template pattern into a cached, case-insensitive Regex with ReDoS guards. */
   fun compileTemplate(pattern: String): TemplateCompileResult {
     val trimmed = pattern.trim()
     if (trimmed.isEmpty()) {
       return TemplateCompileResult.Error("Template pattern cannot be empty.")
+    }
+    if (trimmed.length > MAX_PATTERN_LENGTH) {
+      return TemplateCompileResult.Error("Template pattern is too long (max $MAX_PATTERN_LENGTH characters).")
+    }
+
+    synchronized(templateCache) {
+      templateCache[trimmed]?.let { return TemplateCompileResult.Success(it) }
     }
 
     val placeholders = mutableListOf<String>()
     val regexBuilder = StringBuilder("^\\s*")
     var cursor = 0
     var hasAmount = false
+    var skipCount = 0
+    var lastWasSkip = false
 
     val matches = PLACEHOLDER_TOKEN_REGEX.findAll(trimmed).toList()
     for (m in matches) {
       val literal = trimmed.substring(cursor, m.range.first)
-      regexBuilder.append(escapeLiteralWithFlexibleWhitespace(literal))
+      if (literal.isNotEmpty()) {
+        regexBuilder.append(escapeLiteralWithFlexibleWhitespace(literal))
+        if (literal.isNotBlank()) lastWasSkip = false
+      }
 
       val token = m.groupValues[1].lowercase()
       if (token !in SUPPORTED_PLACEHOLDERS) {
@@ -132,22 +159,31 @@ object SmsParser {
         )
       }
       if (token == "amount") hasAmount = true
-      if (token != "skip") {
+      if (token == "skip") {
+        skipCount++
+        if (skipCount > MAX_SKIP_TOKENS) {
+          return TemplateCompileResult.Error("Too many {skip} placeholders (max $MAX_SKIP_TOKENS).")
+        }
+        // Collapse adjacent {skip} tokens to avoid quadratic regex backtracking.
+        if (!lastWasSkip) {
+          regexBuilder.append(SKIP_CAPTURE)
+          lastWasSkip = true
+        }
+      } else {
         if (token in placeholders) {
           return TemplateCompileResult.Error("Duplicate placeholder {$token} in template.")
         }
         placeholders.add(token)
+        lastWasSkip = false
+        regexBuilder.append(
+          when (token) {
+            "amount", "fee", "balance" -> MONEY_CAPTURE
+            "reference" -> REF_CAPTURE
+            "counterparty" -> COUNTERPARTY_CAPTURE
+            else -> SKIP_CAPTURE
+          }
+        )
       }
-
-      regexBuilder.append(
-        when (token) {
-          "amount", "fee", "balance" -> MONEY_CAPTURE
-          "reference" -> REF_CAPTURE
-          "counterparty" -> COUNTERPARTY_CAPTURE
-          "skip" -> SKIP_CAPTURE
-          else -> SKIP_CAPTURE
-        }
-      )
       cursor = m.range.last + 1
     }
 
@@ -161,7 +197,11 @@ object SmsParser {
 
     return try {
       val regex = Regex(regexBuilder.toString(), setOf(RegexOption.IGNORE_CASE, RegexOption.DOT_MATCHES_ALL))
-      TemplateCompileResult.Success(CompiledTemplate(regex = regex, placeholders = placeholders))
+      val compiled = CompiledTemplate(regex = regex, placeholders = placeholders)
+      synchronized(templateCache) {
+        templateCache[trimmed] = compiled
+      }
+      TemplateCompileResult.Success(compiled)
     } catch (e: Exception) {
       TemplateCompileResult.Error("Invalid template pattern: ${e.message ?: "syntax error"}")
     }
@@ -241,7 +281,9 @@ object SmsParser {
     direction: SmsDirection,
     body: String,
   ): ParsedSmsFields? {
-    val match = compiled.regex.matchEntire(body.trim()) ?: return null
+    val boundedBody = body.trim()
+    if (boundedBody.length > MAX_SMS_BODY_LENGTH) return null
+    val match = compiled.regex.matchEntire(boundedBody) ?: return null
     val values = mutableMapOf<String, String>()
     compiled.placeholders.forEachIndexed { idx, name ->
       values[name] = match.groupValues[idx + 1].trim()
@@ -260,7 +302,7 @@ object SmsParser {
         MoneyMath.parseEtbToSantim(rawBal, allowNegative = true) ?: return null
       }
 
-    val counterparty = values["counterparty"]?.replace(Regex("\\s+"), " ")?.trim()?.ifEmpty { null }
+    val counterparty = values["counterparty"]?.replace(WHITESPACE_RUN_REGEX, " ")?.trim()?.ifEmpty { null }
     val reference = MoneyMath.normalizeReference(values["reference"])
 
     return ParsedSmsFields(

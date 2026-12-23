@@ -195,7 +195,7 @@ fun SmsPermissionScreen(
           Column(modifier = Modifier.padding(vertical = 6.dp)) {
             LedgerListRow(
               title = "No old SMS history is read",
-              subtitle = "Requests only RECEIVE_SMS, never READ_SMS. Past messages are never touched.",
+              subtitle = "Only checks new alerts — past messages are never read.",
               icon = Icons.Rounded.VisibilityOff,
               iconTint = MaterialTheme.colorScheme.primary,
             )
@@ -206,8 +206,8 @@ fun SmsPermissionScreen(
               iconTint = MaterialTheme.colorScheme.secondary,
             )
             LedgerListRow(
-              title = "Offline by default",
-              subtitle = "Automatic SMS parsing runs on this phone only. Text is sent to Gemini only if you explicitly tap Parse / Draft Template.",
+              title = "Parsed on this device",
+              subtitle = "Text leaves your phone only if you tap Parse / Draft Template.",
               icon = Icons.Rounded.OfflinePin,
               iconTint = ledgerColors.income,
             )

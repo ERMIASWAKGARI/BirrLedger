@@ -167,7 +167,7 @@ fun SecurityScreen(
               )
             }
             Text(
-              text = "Default is day 1. Move to your payday if needed (clamped for shorter months).",
+              text = "Starts on day 1 by default, or pick your payday.",
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.padding(top = 4.dp),
@@ -221,8 +221,8 @@ fun SecurityScreen(
           colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
         ) {
           LedgerListRow(
-            title = "Local-First Privacy",
-            subtitle = "No cloud sync, no analytics, and Android Auto Backup is disabled. INTERNET is used only when you tap Parse / Draft Template on an Unrecognised SMS.",
+            title = "Privacy",
+            subtitle = "Data stays on this device. Cloud backup is off, and SMS text is only sent when you tap Parse / Draft Template.",
             icon = Icons.Rounded.Shield,
             iconTint = MaterialTheme.colorScheme.primary,
           )

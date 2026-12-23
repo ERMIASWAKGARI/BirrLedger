@@ -75,12 +75,22 @@ object NotificationHelper {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
 
+    val publicVersion =
+      NotificationCompat.Builder(context, CHANNEL_SMS_INBOX)
+        .setSmallIcon(R.mipmap.ic_launcher)
+        .setContentTitle("BirrLedger")
+        .setContentText("New SMS alert ready to review")
+        .setPriority(NotificationCompat.PRIORITY_LOW)
+        .build()
+
     val notification =
       NotificationCompat.Builder(context, CHANNEL_SMS_INBOX)
         .setSmallIcon(R.mipmap.ic_launcher)
         .setContentTitle(title)
         .setContentText(content)
         .setPriority(NotificationCompat.PRIORITY_LOW)
+        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        .setPublicVersion(publicVersion)
         .setAutoCancel(true)
         .setContentIntent(pendingIntent)
         .build()
@@ -113,6 +123,14 @@ object NotificationHelper {
         PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
       )
 
+    val publicVersion =
+      NotificationCompat.Builder(context, CHANNEL_REMINDERS)
+        .setSmallIcon(R.mipmap.ic_launcher)
+        .setContentTitle("BirrLedger")
+        .setContentText("You have a new financial reminder")
+        .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        .build()
+
     val notification =
       NotificationCompat.Builder(context, CHANNEL_REMINDERS)
         .setSmallIcon(R.mipmap.ic_launcher)
@@ -120,6 +138,8 @@ object NotificationHelper {
         .setContentText(content)
         .setStyle(NotificationCompat.BigTextStyle().bigText(content))
         .setPriority(NotificationCompat.PRIORITY_DEFAULT)
+        .setVisibility(NotificationCompat.VISIBILITY_PRIVATE)
+        .setPublicVersion(publicVersion)
         .setAutoCancel(true)
         .setContentIntent(pendingIntent)
         .build()

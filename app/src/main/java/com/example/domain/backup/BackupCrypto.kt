@@ -22,6 +22,7 @@ object BackupCrypto {
   private const val DEFAULT_ITERATIONS = 120_000
   private const val MIN_ITERATIONS = 10_000
   private const val MAX_ITERATIONS = 1_000_000
+  private const val MAX_ENCRYPTED_BASE64_CHARS = 35_000_000
   const val MIN_PASSWORD_LENGTH = 6
 
   fun isEncryptedEnvelope(json: MinimalJson.JsonObject): Boolean {
@@ -150,25 +151,36 @@ object BackupCrypto {
   }
 
   internal fun decodeBase64(raw: String): ByteArray {
+    if (raw.length > MAX_ENCRYPTED_BASE64_CHARS) {
+      throw BackupValidationException("Encrypted backup file is too large to decode safely.")
+    }
     val clean = raw.filterNot { it == '\n' || it == '\r' || it == ' ' || it == '\t' }
     if (clean.isEmpty()) return ByteArray(0)
     if (clean.length % 4 != 0) throw BackupValidationException("Corrupted base64 data in backup.")
-    val out = ArrayList<Byte>((clean.length * 3) / 4)
+    val padCount =
+      (if (clean[clean.length - 1] == '=') 1 else 0) +
+        (if (clean[clean.length - 2] == '=') 1 else 0)
+    val outSize = ((clean.length / 4) * 3) - padCount
+    val out = ByteArray(outSize)
+    var outIdx = 0
     var i = 0
     while (i < clean.length) {
       val c0 = decodeChar(clean[i])
       val c1 = decodeChar(clean[i + 1])
       val pad2 = clean[i + 2] == '='
       val pad3 = clean[i + 3] == '='
+      if ((pad2 && !pad3) || ((pad2 || pad3) && i + 4 < clean.length)) {
+        throw BackupValidationException("Corrupted base64 padding in backup.")
+      }
       val c2 = if (pad2) 0 else decodeChar(clean[i + 2])
       val c3 = if (pad3) 0 else decodeChar(clean[i + 3])
       val n = (c0 shl 18) or (c1 shl 12) or (c2 shl 6) or c3
-      out.add(((n ushr 16) and 0xFF).toByte())
-      if (!pad2) out.add(((n ushr 8) and 0xFF).toByte())
-      if (!pad3) out.add((n and 0xFF).toByte())
+      out[outIdx++] = ((n ushr 16) and 0xFF).toByte()
+      if (!pad2) out[outIdx++] = ((n ushr 8) and 0xFF).toByte()
+      if (!pad3) out[outIdx++] = (n and 0xFF).toByte()
       i += 4
     }
-    return out.toByteArray()
+    return out
   }
 
   private fun decodeChar(ch: Char): Int {

@@ -94,6 +94,9 @@ interface TransactionDao {
   @Query("SELECT * FROM transactions")
   suspend fun getAllOnce(): List<TransactionEntity>
 
+  @Query("SELECT * FROM transactions WHERE occurred_at >= :startMillis AND occurred_at < :endMillisExclusive")
+  suspend fun getInRangeOnce(startMillis: Long, endMillisExclusive: Long): List<TransactionEntity>
+
   @Query(
     """
     SELECT category_id FROM transactions
@@ -167,6 +170,9 @@ interface SmsDao {
 
   @Query("DELETE FROM pending_sms WHERE id = :id")
   suspend fun deletePendingById(id: Long)
+
+  @Query("DELETE FROM pending_sms WHERE status = 'IGNORED' AND received_at < :olderThanMillis")
+  suspend fun pruneOldIgnoredSms(olderThanMillis: Long): Int
 
   @Insert(onConflict = OnConflictStrategy.ABORT)
   suspend fun insertTemplate(template: SmsTemplateEntity): Long

@@ -1,6 +1,7 @@
 package com.example.platform.ai
 
 import android.util.Log
+import com.example.BuildConfig
 import com.example.domain.sms.AiParsedSmsDraft
 import com.example.domain.sms.AiSmsDraftParser
 import com.example.domain.sms.AiTemplateDraft
@@ -26,6 +27,8 @@ private const val PRIMARY_MODEL = "gemini-4-hydrogen"
 private const val FALLBACK_MODEL = "gemini-3.5-flash-lite"
 private const val PRIMARY_TIMEOUT_MS = 25_000L
 private const val FALLBACK_TIMEOUT_MS = 35_000L
+private const val MAX_AI_SENDER_LENGTH = 64
+private const val MAX_AI_BODY_LENGTH = 2_000
 
 private val TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:429|503|504)\\b")
 private val NON_TRANSIENT_HTTP_STATUS_REGEX = Regex("\\b(?:400|401|403)\\b")
@@ -145,7 +148,7 @@ class FirebaseAiSmsAssistant : AiSmsAssistant {
       generationConfig = generationConfig {
         responseMimeType = "application/json"
         responseSchema = schema
-        maxOutputTokens = 4096
+        maxOutputTokens = 1024
         thinkingConfig = thinkingConfig {
           thinkingLevel = level
         }
@@ -172,7 +175,9 @@ class FirebaseAiSmsAssistant : AiSmsAssistant {
     if (body.isBlank()) {
       return Result.failure(IllegalArgumentException("SMS body is empty."))
     }
-    val prompt = "Sender ID: ${senderId.trim()}\nSMS Body:\n${body.trim()}"
+    val safeSender = senderId.trim().take(MAX_AI_SENDER_LENGTH)
+    val safeBody = body.trim().take(MAX_AI_BODY_LENGTH)
+    val prompt = "Sender ID: $safeSender\nSMS Body:\n$safeBody"
     return try {
       val json = streamJsonWithFallback(primaryParseModel, fallbackParseModel, prompt)
       if (json.isBlank()) {
@@ -181,12 +186,12 @@ class FirebaseAiSmsAssistant : AiSmsAssistant {
         AiSmsDraftParser.parseSmsDraftJson(json)
       }
     } catch (e: TimeoutCancellationException) {
-      Log.e(TAG, "AI SMS parse timed out after fallback", e)
+      logWarn("AI SMS parse timed out after fallback", e)
       Result.failure(IllegalStateException("Request timed out. Check your connection and try again."))
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      Log.e(TAG, "AI SMS parse failed", e)
+      logError("AI SMS parse failed", e)
       Result.failure(IllegalStateException(formatError(e)))
     }
   }
@@ -195,23 +200,33 @@ class FirebaseAiSmsAssistant : AiSmsAssistant {
     if (body.isBlank()) {
       return Result.failure(IllegalArgumentException("SMS body is empty."))
     }
-    val prompt = "Sender ID: ${senderId.trim()}\nSample SMS Body:\n${body.trim()}"
+    val safeSender = senderId.trim().take(MAX_AI_SENDER_LENGTH)
+    val safeBody = body.trim().take(MAX_AI_BODY_LENGTH)
+    val prompt = "Sender ID: $safeSender\nSample SMS Body:\n$safeBody"
     return try {
       val json = streamJsonWithFallback(primaryTemplateModel, fallbackTemplateModel, prompt)
       if (json.isBlank()) {
         Result.failure(IllegalStateException("AI returned an empty response. Try again."))
       } else {
-        AiSmsDraftParser.parseTemplateDraftJson(json, body)
+        AiSmsDraftParser.parseTemplateDraftJson(json, safeBody)
       }
     } catch (e: TimeoutCancellationException) {
-      Log.e(TAG, "AI template draft timed out after fallback", e)
+      logWarn("AI template draft timed out after fallback", e)
       Result.failure(IllegalStateException("Request timed out. Check your connection and try again."))
     } catch (e: CancellationException) {
       throw e
     } catch (e: Exception) {
-      Log.e(TAG, "AI template draft failed", e)
+      logError("AI template draft failed", e)
       Result.failure(IllegalStateException(formatError(e)))
     }
+  }
+
+  private fun logWarn(msg: String, e: Throwable) {
+    if (BuildConfig.DEBUG) Log.w(TAG, msg, e) else Log.w(TAG, "$msg (${e::class.java.simpleName})")
+  }
+
+  private fun logError(msg: String, e: Throwable) {
+    if (BuildConfig.DEBUG) Log.e(TAG, msg, e) else Log.e(TAG, "$msg (${e::class.java.simpleName})")
   }
 
   private suspend fun streamJsonWithFallback(

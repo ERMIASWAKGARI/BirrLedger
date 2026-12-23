@@ -1,7 +1,10 @@
 package com.example.ui.screens.plans
 
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -40,7 +43,9 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.entity.BillEntity
 import com.example.data.local.entity.DebtEntity
@@ -58,6 +63,7 @@ import com.example.ui.components.LedgerProgressBar
 import com.example.ui.theme.LocalLedgerColors
 import com.example.ui.viewmodel.LedgerUiState
 
+@OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun PlansScreen(
   uiState: LedgerUiState,
@@ -94,7 +100,13 @@ fun PlansScreen(
       horizontalArrangement = Arrangement.SpaceBetween,
       verticalAlignment = Alignment.CenterVertically,
     ) {
-      Text("Plans", style = MaterialTheme.typography.headlineMedium)
+      Text(
+        text = "Plans",
+        style = MaterialTheme.typography.headlineMedium,
+        maxLines = 1,
+        overflow = TextOverflow.Ellipsis,
+        modifier = Modifier.weight(1f).padding(end = 8.dp),
+      )
       Button(
         onClick = {
           when (selectedTab) {
@@ -109,12 +121,15 @@ fun PlansScreen(
         Icon(Icons.Rounded.Add, contentDescription = null)
         Spacer(Modifier.width(4.dp))
         Text(
-          when (selectedTab) {
-            0 -> "Bill"
-            1 -> "Goal"
-            2 -> "Equb"
-            else -> "Debt"
-          }
+          text =
+            when (selectedTab) {
+              0 -> "Bill"
+              1 -> "Goal"
+              2 -> "Equb"
+              else -> "Debt"
+            },
+          maxLines = 1,
+          softWrap = false,
         )
       }
     }
@@ -124,7 +139,14 @@ fun PlansScreen(
         Tab(
           selected = selectedTab == index,
           onClick = { selectedTab = index },
-          text = { Text(title) },
+          text = {
+            Text(
+              text = title,
+              maxLines = 1,
+              softWrap = false,
+              overflow = TextOverflow.Ellipsis,
+            )
+          },
           modifier = Modifier.testTag("plans_tab_${title.lowercase()}"),
         )
       }
@@ -151,8 +173,13 @@ fun PlansScreen(
               Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                   Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(modifier = Modifier.weight(1f)) {
-                      Text(bill.name, style = MaterialTheme.typography.titleMedium)
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                      Text(
+                        text = bill.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
                       Text(
                         text = "${bill.frequency.displayName} · ${RecurrenceCalculator.formatRelativeDue(bill.nextDueDate)}",
                         style = MaterialTheme.typography.bodySmall,
@@ -162,19 +189,17 @@ fun PlansScreen(
                     Text(
                       text = MoneyMath.formatEtb(bill.amount),
                       style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                      maxLines = 1,
+                      softWrap = false,
                     )
                   }
-                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                      onClick = { payBillTarget = bill },
-                      modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("bill_mark_paid_${bill.id}"),
-                    ) {
-                      Text("Mark Paid")
-                    }
-                    OutlinedButton(onClick = { billEditor = true to bill }, modifier = Modifier.heightIn(min = 48.dp)) {
-                      Text("Edit")
-                    }
-                  }
+                  ResponsiveCardActions(
+                    primaryLabel = "Mark Paid",
+                    primaryTag = "bill_mark_paid_${bill.id}",
+                    onPrimaryClick = { payBillTarget = bill },
+                    secondaryLabel = "Edit",
+                    onSecondaryClick = { billEditor = true to bill },
+                  )
                 }
               }
             }
@@ -208,17 +233,12 @@ fun PlansScreen(
                     limitSantim = goal.targetAmount,
                     subtitle = "$pct% saved" + (goal.targetDate?.let { " · Target $it" } ?: ""),
                   )
-                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                      onClick = { contributeGoalTarget = goal },
-                      modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                      Text("Add Contribution")
-                    }
-                    OutlinedButton(onClick = { goalEditor = true to goal }, modifier = Modifier.heightIn(min = 48.dp)) {
-                      Text("Edit")
-                    }
-                  }
+                  ResponsiveCardActions(
+                    primaryLabel = "Add Contribution",
+                    onPrimaryClick = { contributeGoalTarget = goal },
+                    secondaryLabel = "Edit",
+                    onSecondaryClick = { goalEditor = true to goal },
+                  )
                 }
               }
             }
@@ -252,8 +272,13 @@ fun PlansScreen(
               Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                   Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(modifier = Modifier.weight(1f)) {
-                      Text(equb.name, style = MaterialTheme.typography.titleMedium)
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+                      Text(
+                        text = equb.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                      )
                       Text(
                         text = "${equb.members} members · ${equb.frequency.displayName} · Pot ${MoneyMath.formatEtb(pot)}",
                         style = MaterialTheme.typography.bodySmall,
@@ -261,7 +286,7 @@ fun PlansScreen(
                       )
                     }
                     TextButton(onClick = { equbEditor = true to equb }, modifier = Modifier.heightIn(min = 48.dp)) {
-                      Text("Edit")
+                      Text("Edit", maxLines = 1, softWrap = false)
                     }
                   }
 
@@ -272,19 +297,23 @@ fun PlansScreen(
                     subtitle = "${paidRounds.size} / ${equb.members} rounds · My payout: Round ${equb.myPayoutRound} ($myPayoutDate)",
                   )
 
-                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                  FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                  ) {
                     if (nextRound != null) {
                       Button(
                         onClick = { equbPayTarget = Triple(equb, nextRound, EqubPaymentKind.CONTRIBUTION) },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        modifier = Modifier.heightIn(min = 48.dp),
                       ) {
-                        Text("Pay Round $nextRound")
+                        Text("Pay Round $nextRound", maxLines = 1, overflow = TextOverflow.Ellipsis)
                       }
                     } else {
-                      Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer, modifier = Modifier.weight(1f)) {
+                      Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                           Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = ledgerColors.income)
-                          Text("  All rounds paid", style = MaterialTheme.typography.labelLarge)
+                          Text("  All rounds paid", style = MaterialTheme.typography.labelLarge, maxLines = 1)
                         }
                       }
                     }
@@ -293,7 +322,7 @@ fun PlansScreen(
                         onClick = { equbPayTarget = Triple(equb, equb.myPayoutRound, EqubPaymentKind.PAYOUT) },
                         modifier = Modifier.heightIn(min = 48.dp),
                       ) {
-                        Text("Record Payout")
+                        Text("Record Payout", maxLines = 1, overflow = TextOverflow.Ellipsis)
                       }
                     }
                   }
@@ -326,10 +355,12 @@ fun PlansScreen(
               Card(shape = RoundedCornerShape(18.dp), colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface)) {
                 Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                   Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
-                    Column(modifier = Modifier.weight(1f)) {
+                    Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                       Text(
                         text = "${debt.person} · ${if (debt.direction == DebtDirection.LENT) "Lent" else "Borrowed"}",
                         style = MaterialTheme.typography.titleMedium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                       )
                       Text(
                         text =
@@ -346,6 +377,8 @@ fun PlansScreen(
                       text = MoneyMath.formatEtb(debt.principalAmount),
                       style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                       color = if (debt.direction == DebtDirection.LENT) ledgerColors.income else ledgerColors.expense,
+                      maxLines = 1,
+                      softWrap = false,
                     )
                   }
                   if (!isSettled) {
@@ -355,17 +388,19 @@ fun PlansScreen(
                       limitSantim = debt.principalAmount,
                     )
                   }
-                  Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    if (!isSettled) {
-                      Button(
-                        onClick = { repayDebtTarget = debt },
-                        modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                      ) {
-                        Text("Record Repayment")
-                      }
-                    }
-                    OutlinedButton(onClick = { debtEditor = true to debt }, modifier = Modifier.heightIn(min = 48.dp)) {
-                      Text("Edit")
+                  if (!isSettled) {
+                    ResponsiveCardActions(
+                      primaryLabel = "Record Repayment",
+                      onPrimaryClick = { repayDebtTarget = debt },
+                      secondaryLabel = "Edit",
+                      onSecondaryClick = { debtEditor = true to debt },
+                    )
+                  } else {
+                    OutlinedButton(
+                      onClick = { debtEditor = true to debt },
+                      modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                    ) {
+                      Text("Edit", maxLines = 1, softWrap = false)
                     }
                   }
                 }
@@ -449,5 +484,57 @@ fun PlansScreen(
       onRepay = onRecordDebtRepayment,
       onDismiss = { repayDebtTarget = null },
     )
+  }
+}
+
+@Composable
+private fun ResponsiveCardActions(
+  primaryLabel: String,
+  onPrimaryClick: () -> Unit,
+  secondaryLabel: String,
+  onSecondaryClick: () -> Unit,
+  primaryTag: String? = null,
+) {
+  val fontScale = LocalDensity.current.fontScale
+  BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+    val stack = maxWidth < 300.dp || fontScale > 1.25f
+    val primaryModifier = if (primaryTag != null) Modifier.testTag(primaryTag) else Modifier
+    if (stack) {
+      Column(
+        modifier = Modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Button(
+          onClick = onPrimaryClick,
+          modifier = primaryModifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
+          Text(primaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        OutlinedButton(
+          onClick = onSecondaryClick,
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+        ) {
+          Text(secondaryLabel, maxLines = 1, softWrap = false)
+        }
+      }
+    } else {
+      Row(
+        modifier = Modifier.fillMaxWidth(),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        Button(
+          onClick = onPrimaryClick,
+          modifier = primaryModifier.weight(1f).heightIn(min = 48.dp),
+        ) {
+          Text(primaryLabel, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
+        OutlinedButton(
+          onClick = onSecondaryClick,
+          modifier = Modifier.heightIn(min = 48.dp),
+        ) {
+          Text(secondaryLabel, maxLines = 1, softWrap = false)
+        }
+      }
+    }
   }
 }

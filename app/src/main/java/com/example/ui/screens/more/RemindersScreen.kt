@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
@@ -156,7 +155,7 @@ fun RemindersScreen(
                 )
                 Text(
                   text =
-                    if (canNotify) "Alerts work offline and reschedule automatically after phone reboot."
+                    if (canNotify) "You'll receive scheduled reminders."
                     else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
                       "Android 13+ requires permission to display daily, bill, debt, and budget reminders."
                     } else {
@@ -297,8 +296,8 @@ fun RemindersScreen(
         ) {
           Column(modifier = Modifier.padding(16.dp)) {
             ToggleRow(
-              title = "Budget 80% / 100% Warnings",
-              subtitle = "Alert once per period when overall or category spending hits 80% or 100%",
+              title = "Budget Alerts",
+              subtitle = "Warn when spending nears or reaches a limit",
               checked = settings.budgetAlertsEnabled,
               testTag = "reminder_budget_switch",
               onCheckedChange = { enabled ->
@@ -312,25 +311,17 @@ fun RemindersScreen(
 
       // Test notification + reboot persistence note
       item {
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-          OutlinedButton(
-            onClick = {
-              if (!canNotify && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
-              } else {
-                onSendTestNotification()
-              }
-            },
-            modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("reminders_test_button"),
-          ) {
-            Text("Send Test Reminder")
-          }
-          Spacer(Modifier.height(2.dp))
-          Text(
-            text = "Schedules use battery-friendly AlarmManager alarms (no exact-alarm permission required) and are restored automatically after reboot, clock change, or app update.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-          )
+        OutlinedButton(
+          onClick = {
+            if (!canNotify && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+              notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+              onSendTestNotification()
+            }
+          },
+          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("reminders_test_button"),
+        ) {
+          Text("Send Test Reminder")
         }
       }
     }

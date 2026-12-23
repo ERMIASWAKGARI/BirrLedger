@@ -5,6 +5,7 @@ import com.example.domain.model.AccountSnapshot
 import com.example.domain.model.BalanceDiscrepancy
 import com.example.domain.model.FlowDirection
 import com.example.domain.model.PeriodSummary
+import com.example.domain.model.SmsDirection
 import com.example.domain.model.TransactionRecord
 import com.example.domain.model.TransactionType
 import com.example.domain.money.MoneyMath
@@ -159,6 +160,24 @@ object BalanceCalculator {
     return totals
   }
 
+  /**
+   * Aggregates income per category ID for true INCOME entries only.
+   * Transfers, loans, repayments, Equb payouts, and adjustments are excluded.
+   */
+  fun incomeByCategory(
+    transactions: List<TransactionRecord>,
+    uncategorizedKey: Long = -1L,
+  ): Map<Long, Long> {
+    val totals = LinkedHashMap<Long, Long>()
+    for (tx in transactions) {
+      if (tx.type == TransactionType.INCOME) {
+        val key = tx.categoryId ?: uncategorizedKey
+        totals[key] = (totals[key] ?: 0L) + tx.amount
+      }
+    }
+    return totals
+  }
+
   /** Compares calculated balance with an SMS-reported balance for discrepancy detection. */
   fun checkDiscrepancy(
     accountId: Long,
@@ -171,6 +190,54 @@ object BalanceCalculator {
       reportedBalance = reportedBalance,
       difference = reportedBalance - calculatedBalance,
     )
+
+  /** Returns the signed balance change expected on the source account from a pending SMS. */
+  fun projectedDeltaForPendingSms(
+    direction: SmsDirection,
+    amountSantim: Long,
+    feeSantim: Long = 0L,
+  ): Long =
+    when (direction) {
+      SmsDirection.IN -> amountSantim - feeSantim
+      SmsDirection.OUT, SmsDirection.TRANSFER -> -(amountSantim + feeSantim)
+    }
+
+  /** Returns the signed source-account delta for a draft transaction type, amount, and fee. */
+  fun projectedSourceDelta(
+    type: TransactionType,
+    amountSantim: Long,
+    feeSantim: Long = 0L,
+    direction: FlowDirection? = null,
+  ): Long =
+    sourceAccountDelta(
+      TransactionRecord(
+        id = 0L,
+        accountId = 0L,
+        type = type,
+        amount = amountSantim,
+        fee = feeSantim,
+        direction = direction,
+      )
+    )
+
+  /**
+   * Compares the SMS remaining balance against the account's *projected* balance after applying
+   * the pending SMS transaction, so the pending transaction itself is never misreported as a gap.
+   */
+  fun checkPendingSmsDiscrepancy(
+    accountId: Long,
+    currentBalance: Long,
+    txDeltaOnSourceAccount: Long,
+    reportedBalance: Long,
+  ): BalanceDiscrepancy {
+    val expectedAfterTx = currentBalance + txDeltaOnSourceAccount
+    return BalanceDiscrepancy(
+      accountId = accountId,
+      calculatedBalance = expectedAfterTx,
+      reportedBalance = reportedBalance,
+      difference = reportedBalance - expectedAfterTx,
+    )
+  }
 
   /**
    * Checks whether [reference] already exists on [accountId] (ignoring [excludingTransactionId]

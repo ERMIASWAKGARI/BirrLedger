@@ -1,6 +1,8 @@
 package com.example.data.repository
 
 import android.database.sqlite.SQLiteConstraintException
+import androidx.room.withTransaction
+import com.example.data.local.db.AppDatabase
 import com.example.data.local.db.DefaultSeedData
 import com.example.data.local.db.dao.AccountDao
 import com.example.data.local.db.dao.CategoryDao
@@ -17,6 +19,7 @@ import com.example.data.local.entity.PendingSmsEntity
 import com.example.data.local.entity.SavingsGoalEntity
 import com.example.data.local.entity.SmsTemplateEntity
 import com.example.data.local.entity.TransactionEntity
+import com.example.domain.ledger.BalanceCalculator
 import com.example.domain.ledger.BudgetCalculator
 import com.example.domain.model.AccountSnapshot
 import com.example.domain.model.AccountType
@@ -48,6 +51,7 @@ sealed interface SmsIngestOutcome {
 }
 
 class LedgerRepository(
+  private val database: AppDatabase,
   private val accountDao: AccountDao,
   private val categoryDao: CategoryDao,
   private val transactionDao: TransactionDao,
@@ -71,6 +75,11 @@ class LedgerRepository(
     if (categoryDao.count() == 0) {
       categoryDao.insertAllIgnore(DefaultSeedData.defaultCategories)
     }
+  }
+
+  suspend fun pruneOldIgnoredSms(retentionDays: Long = IGNORED_SMS_RETENTION_DAYS): Int {
+    val cutoff = System.currentTimeMillis() - retentionDays * 24L * 60L * 60L * 1000L
+    return smsDao.pruneOldIgnoredSms(cutoff)
   }
 
   suspend fun saveAccount(
@@ -323,8 +332,8 @@ class LedgerRepository(
     receivedAt: Long = System.currentTimeMillis(),
     source: PendingSmsSource,
   ): SmsIngestOutcome {
-    val cleanSender = sender.trim()
-    val cleanBody = body.trim()
+    val cleanSender = sender.trim().take(SmsParser.MAX_SENDER_LENGTH)
+    val cleanBody = body.trim().take(SmsParser.MAX_SMS_BODY_LENGTH)
     if (cleanSender.isEmpty() || cleanBody.isEmpty()) return SmsIngestOutcome.DiscardedUnknownSender
 
     val accounts = accountDao.getActiveOnce()
@@ -415,11 +424,8 @@ class LedgerRepository(
     note: String?,
     occurredAt: Long,
     reference: String?,
+    adjustToReportedBalance: Long? = null,
   ): LedgerResult<Long> {
-    val pending = smsDao.getPendingById(pendingId) ?: return LedgerResult.Error("Pending SMS not found.")
-    if (transactionDao.countByAccountAndSmsHash(accountId, pending.bodyHash) > 0) {
-      return LedgerResult.Error("This SMS has already been recorded for the selected account.")
-    }
     if (amount <= 0L) return LedgerResult.Error("Amount must be greater than ETB 0.00.")
     if (fee < 0L) return LedgerResult.Error("Fee cannot be negative.")
     if (type == TransactionType.TRANSFER && (toAccountId == null || toAccountId == accountId)) {
@@ -427,41 +433,79 @@ class LedgerRepository(
     }
 
     val normalizedRef = MoneyMath.normalizeReference(reference)
-    if (normalizedRef != null && transactionDao.countByAccountAndReference(accountId, normalizedRef, null) > 0) {
-      return LedgerResult.Error("Reference \"$normalizedRef\" is already recorded for this account.")
-    }
-
-    val txSource =
-      if (pending.source == PendingSmsSource.PASTE) TransactionSource.PASTE
-      else TransactionSource.SMS
-
-    val txEntity =
-      TransactionEntity(
-        accountId = accountId,
-        toAccountId = if (type == TransactionType.TRANSFER) toAccountId else null,
-        type = type,
-        amount = amount,
-        fee = fee,
-        categoryId = if (type == TransactionType.TRANSFER) null else categoryId,
-        counterparty = counterparty?.trim()?.ifEmpty { null },
-        counterpartyNorm = MoneyMath.normalizeCounterparty(counterparty),
-        note = note?.trim()?.ifEmpty { null },
-        occurredAt = occurredAt,
-        reference = normalizedRef,
-        source = txSource,
-        sourceSmsHash = pending.bodyHash,
-        pendingSmsId = pending.id,
-      )
 
     return try {
-      val txId = transactionDao.insert(txEntity)
-      smsDao.updatePending(
-        pending.copy(
-          status = PendingSmsStatus.CONFIRMED,
-          linkedTransactionId = txId,
+      database.withTransaction {
+        val pending = smsDao.getPendingById(pendingId)
+          ?: return@withTransaction LedgerResult.Error("Pending SMS not found.")
+        if (pending.status == PendingSmsStatus.CONFIRMED) {
+          return@withTransaction LedgerResult.Error("This SMS has already been confirmed.")
+        }
+        if (transactionDao.countByAccountAndSmsHash(accountId, pending.bodyHash) > 0) {
+          return@withTransaction LedgerResult.Error("This SMS has already been recorded for the selected account.")
+        }
+        if (normalizedRef != null && transactionDao.countByAccountAndReference(accountId, normalizedRef, null) > 0) {
+          return@withTransaction LedgerResult.Error("Reference \"$normalizedRef\" is already recorded for this account.")
+        }
+
+        val txSource =
+          if (pending.source == PendingSmsSource.PASTE) TransactionSource.PASTE
+          else TransactionSource.SMS
+
+        val txEntity =
+          TransactionEntity(
+            accountId = accountId,
+            toAccountId = if (type == TransactionType.TRANSFER) toAccountId else null,
+            type = type,
+            amount = amount,
+            fee = fee,
+            categoryId = if (type == TransactionType.TRANSFER) null else categoryId,
+            counterparty = counterparty?.trim()?.ifEmpty { null },
+            counterpartyNorm = MoneyMath.normalizeCounterparty(counterparty),
+            note = note?.trim()?.ifEmpty { null },
+            occurredAt = occurredAt,
+            reference = normalizedRef,
+            source = txSource,
+            sourceSmsHash = pending.bodyHash,
+            pendingSmsId = pending.id,
+          )
+
+        val txId = transactionDao.insert(txEntity)
+        smsDao.updatePending(
+          pending.copy(
+            status = PendingSmsStatus.CONFIRMED,
+            linkedTransactionId = txId,
+          )
         )
-      )
-      LedgerResult.Success(txId)
+
+        if (adjustToReportedBalance != null) {
+          val account = accountDao.getById(accountId)
+          if (account != null) {
+            val allRecords = transactionDao.getAllOnce().map { it.toRecord() }
+            val actualAfterTx =
+              BalanceCalculator.calculateAccountBalance(account.toSnapshot(), allRecords).currentBalance
+            val remainingGap = adjustToReportedBalance - actualAfterTx
+            if (remainingGap != 0L) {
+              // Keep reference null so reconciliation adjustments never collide with real SMS references.
+              transactionDao.insert(
+                TransactionEntity(
+                  accountId = accountId,
+                  type = TransactionType.ADJUSTMENT,
+                  amount = kotlin.math.abs(remainingGap),
+                  fee = 0L,
+                  direction = if (remainingGap > 0L) FlowDirection.IN else FlowDirection.OUT,
+                  note = "Prior balance gap before SMS (${pending.senderId})",
+                  occurredAt = occurredAt - 1L,
+                  reference = null,
+                  source = TransactionSource.ADJUSTMENT,
+                )
+              )
+            }
+          }
+        }
+
+        LedgerResult.Success(txId)
+      }
     } catch (_: SQLiteConstraintException) {
       LedgerResult.Error("This SMS or reference number is already recorded for that account.")
     }
@@ -512,6 +556,8 @@ class LedgerRepository(
   }
 
   companion object {
+    const val IGNORED_SMS_RETENTION_DAYS = 90L
+
     fun SmsTemplateEntity.toRule(): SmsTemplateRule =
       SmsTemplateRule(
         id = id,

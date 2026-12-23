@@ -8,6 +8,7 @@ import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
  * Restores scheduled reminders after device reboot, clock changes, timezone changes, or app updates.
@@ -27,8 +28,10 @@ class BootRescheduleReceiver : BroadcastReceiver() {
     val pendingResult = goAsync()
     CoroutineScope(Dispatchers.IO).launch {
       try {
-        val settings = app.container.settingsDataStore.settings.first()
-        ReminderScheduler.syncAll(context, settings)
+        withTimeoutOrNull(8_500L) {
+          val settings = app.container.settingsDataStore.settings.first()
+          ReminderScheduler.syncAll(context.applicationContext, settings)
+        }
       } finally {
         pendingResult.finish()
       }

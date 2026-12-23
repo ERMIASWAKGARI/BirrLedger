@@ -52,11 +52,13 @@ import com.example.platform.notifications.NotificationHelper
 import com.example.platform.notifications.ReminderScheduler
 import com.example.platform.security.AppLockManager
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
@@ -102,6 +104,7 @@ data class LedgerUiState(
   val filteredTransactions: List<TransactionEntity> = emptyList(),
   val currentPeriodSummary: PeriodSummary = PeriodSummary(0L, 0L, 0L, 0L),
   val currentPeriodSpendingByCategory: Map<Long, Long> = emptyMap(),
+  val currentPeriodIncomeByCategory: Map<Long, Long> = emptyMap(),
   val currentPeriod: BudgetPeriod? = null,
   val overallBudget: BudgetProgress? = null,
   val categoryBudgets: List<BudgetProgress> = emptyList(),
@@ -162,16 +165,39 @@ class LedgerViewModel(
       PlansBundle(budgets, bills, goals, contribs, equbs, equbPays, debts, debtReps)
     }
 
-  val uiState: StateFlow<LedgerUiState> =
+  private data class DerivedLedgerState(
+    val accounts: List<AccountEntity>,
+    val activeAccounts: List<AccountEntity>,
+    val accountBalances: Map<Long, Long>,
+    val totalBalance: Long,
+    val categories: List<CategoryEntity>,
+    val transactions: List<TransactionEntity>,
+    val recentTransactions: List<TransactionEntity>,
+    val currentPeriodSummary: PeriodSummary,
+    val currentPeriodSpendingByCategory: Map<Long, Long>,
+    val currentPeriodIncomeByCategory: Map<Long, Long>,
+    val currentPeriod: BudgetPeriod,
+    val overallBudget: BudgetProgress?,
+    val categoryBudgets: List<BudgetProgress>,
+    val sixMonthSeries: List<MonthlyCashFlowPoint>,
+    val plans: PlansBundle,
+    val inboxItems: List<PendingSmsEntity>,
+    val templates: List<SmsTemplateEntity>,
+    val settings: AppSettings,
+    val feesCategoryId: Long?,
+    val accountNamesLower: Map<Long, String>,
+    val categoryNamesLower: Map<Long, String>,
+    val computedAtMillis: Long,
+  )
+
+  private val derivedLedgerFlow =
     combine(
       repository.accounts,
       repository.categories,
       repository.transactions,
       combine(repository.pendingSmsItems, repository.smsTemplates) { inbox, templates -> inbox to templates },
-      combine(settingsDataStore.settings, _filters, plansFlow) { settings, filters, plans ->
-        Triple(settings, filters, plans)
-      },
-    ) { accounts, categories, transactions, (inboxItems, templates), (settings, filters, plans) ->
+      combine(settingsDataStore.settings, plansFlow) { settings, plans -> settings to plans },
+    ) { accounts, categories, transactions, (inboxItems, templates), (settings, plans) ->
       lockManager.onSettingsLoaded(settings.appLockEnabled)
 
       val snapshots = accounts.map { it.toSnapshot() }
@@ -186,6 +212,7 @@ class LedgerViewModel(
       val periodRecords = records.filter { it.occurredAt in period.startMillis until period.endMillisExclusive }
       val summary = BalanceCalculator.summarizePeriod(periodRecords)
       val spendByCat = BalanceCalculator.spendingByCategory(periodRecords, feesCategoryId)
+      val incomeByCat = BalanceCalculator.incomeByCategory(periodRecords)
 
       val overallBudgetRow = plans.budgets.firstOrNull { it.categoryId == null }
       val overallProgress =
@@ -206,20 +233,7 @@ class LedgerViewModel(
 
       val sixMonth = BudgetCalculator.cashFlowSeries(records, now, settings.paydayStartDay, count = 6)
 
-      val accountNames = accounts.associate { it.id to it.name.lowercase() }
-      val categoryNames = categories.associate { it.id to it.name.lowercase() }
-      val filtered =
-        applyFilters(
-          transactions = transactions,
-          filters = filters,
-          periodStart = period.startMillis,
-          periodEnd = period.endMillisExclusive,
-          now = now,
-          accountNames = accountNames,
-          categoryNames = categoryNames,
-        )
-
-      LedgerUiState(
+      DerivedLedgerState(
         accounts = accounts,
         activeAccounts = activeAccounts,
         accountBalances = balances,
@@ -227,29 +241,70 @@ class LedgerViewModel(
         categories = categories,
         transactions = transactions,
         recentTransactions = transactions.take(8),
-        filteredTransactions = filtered,
         currentPeriodSummary = summary,
         currentPeriodSpendingByCategory = spendByCat,
+        currentPeriodIncomeByCategory = incomeByCat,
         currentPeriod = period,
         overallBudget = overallProgress,
         categoryBudgets = categoryProgress,
         sixMonthSeries = sixMonth,
-        activeBills = plans.bills,
-        activeGoals = plans.goals,
-        goalContributions = plans.contributions,
-        activeEqubs = plans.equbs,
-        equbPayments = plans.equbPayments,
-        debts = plans.debts,
-        debtRepayments = plans.debtRepayments,
-        pendingSmsCount = inboxItems.size,
-        pendingSmsItems = inboxItems,
-        smsTemplates = templates,
-        filters = filters,
+        plans = plans,
+        inboxItems = inboxItems,
+        templates = templates,
         settings = settings,
         feesCategoryId = feesCategoryId,
+        accountNamesLower = accounts.associate { it.id to it.name.lowercase() },
+        categoryNamesLower = categories.associate { it.id to it.name.lowercase() },
+        computedAtMillis = now,
+      )
+    }.flowOn(Dispatchers.Default)
+
+  val uiState: StateFlow<LedgerUiState> =
+    combine(derivedLedgerFlow, _filters) { derived, filters ->
+      val filtered =
+        applyFilters(
+          transactions = derived.transactions,
+          filters = filters,
+          periodStart = derived.currentPeriod.startMillis,
+          periodEnd = derived.currentPeriod.endMillisExclusive,
+          now = derived.computedAtMillis,
+          accountNames = derived.accountNamesLower,
+          categoryNames = derived.categoryNamesLower,
+        )
+
+      LedgerUiState(
+        accounts = derived.accounts,
+        activeAccounts = derived.activeAccounts,
+        accountBalances = derived.accountBalances,
+        totalBalance = derived.totalBalance,
+        categories = derived.categories,
+        transactions = derived.transactions,
+        recentTransactions = derived.recentTransactions,
+        filteredTransactions = filtered,
+        currentPeriodSummary = derived.currentPeriodSummary,
+        currentPeriodSpendingByCategory = derived.currentPeriodSpendingByCategory,
+        currentPeriodIncomeByCategory = derived.currentPeriodIncomeByCategory,
+        currentPeriod = derived.currentPeriod,
+        overallBudget = derived.overallBudget,
+        categoryBudgets = derived.categoryBudgets,
+        sixMonthSeries = derived.sixMonthSeries,
+        activeBills = derived.plans.bills,
+        activeGoals = derived.plans.goals,
+        goalContributions = derived.plans.contributions,
+        activeEqubs = derived.plans.equbs,
+        equbPayments = derived.plans.equbPayments,
+        debts = derived.plans.debts,
+        debtRepayments = derived.plans.debtRepayments,
+        pendingSmsCount = derived.inboxItems.size,
+        pendingSmsItems = derived.inboxItems,
+        smsTemplates = derived.templates,
+        filters = filters,
+        settings = derived.settings,
+        feesCategoryId = derived.feesCategoryId,
         isLoaded = true,
       )
     }
+      .flowOn(Dispatchers.Default)
       .stateIn(
         scope = viewModelScope,
         started = SharingStarted.WhileSubscribed(5_000),
@@ -444,6 +499,7 @@ class LedgerViewModel(
     note: String?,
     occurredAt: Long,
     reference: String?,
+    adjustToReportedBalance: Long? = null,
   ): LedgerResult<Long> {
     val result =
       repository.confirmPendingSms(
@@ -458,9 +514,12 @@ class LedgerViewModel(
         note = note,
         occurredAt = occurredAt,
         reference = reference,
+        adjustToReportedBalance = adjustToReportedBalance,
       )
     if (result is LedgerResult.Success) {
-      _message.value = "Transaction confirmed and saved."
+      _message.value =
+        if (adjustToReportedBalance != null) "Transaction confirmed and balance matched to SMS."
+        else "Transaction confirmed and saved."
       checkBudgetAlertsNow()
     }
     return result
@@ -654,7 +713,7 @@ class LedgerViewModel(
     if (res is LedgerResult.Success) {
       _message.value =
         if (kind == EqubPaymentKind.CONTRIBUTION) "Equb round $roundNumber saved as savings."
-        else "Equb payout recorded (not counted as income)."
+        else "Equb payout recorded."
     }
     return res
   }
@@ -702,7 +761,7 @@ class LedgerViewModel(
     note: String?,
   ): LedgerResult<Long> {
     val res = plansRepository.confirmSmsWithPlanLink(pendingId, link, accountId, amountSantim, feeSantim, occurredAt, reference, note)
-    if (res is LedgerResult.Success) _message.value = "SMS confirmed and linked (1 transaction created)."
+    if (res is LedgerResult.Success) _message.value = "SMS confirmed and linked."
     return res
   }
 
@@ -743,7 +802,7 @@ class LedgerViewModel(
     viewModelScope.launch {
       settingsDataStore.setBudgetAlertsEnabled(enabled)
       syncReminders()
-      _message.value = if (enabled) "Budget 80%/100% alerts enabled." else "Budget alerts off."
+      _message.value = if (enabled) "Budget alerts enabled." else "Budget alerts off."
     }
   }
 
@@ -760,7 +819,7 @@ class LedgerViewModel(
         context = app,
         notificationId = 2199,
         title = "BirrLedger reminder test",
-        content = "Offline reminders are working and will reschedule automatically after reboot.",
+        content = "Reminders are working.",
       )
     _message.value =
       if (posted) "Test notification sent."

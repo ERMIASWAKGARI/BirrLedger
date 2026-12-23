@@ -253,7 +253,7 @@ fun ExportRestoreScreen(
           colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Current Local Data", style = MaterialTheme.typography.titleMedium)
+            Text("Saved Data", style = MaterialTheme.typography.titleMedium)
             Text(
               text =
                 "${uiState.accounts.size} account(s) · ${uiState.transactions.size} transaction(s) · " +
@@ -298,7 +298,7 @@ fun ExportRestoreScreen(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-              Text("Encrypt with password (AES-256-GCM)", style = MaterialTheme.typography.bodyMedium)
+              Text("Encrypt with password", style = MaterialTheme.typography.bodyMedium)
               Switch(
                 checked = encryptExport,
                 onCheckedChange = {
@@ -422,7 +422,7 @@ fun ExportRestoreScreen(
               Column {
                 Text("Restore from JSON Backup", style = MaterialTheme.typography.titleMedium)
                 Text(
-                  text = "Validates schema, amounts, dates, and references before replacing local data atomically.",
+                  text = "Checks the file before replacing your current data.",
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -441,13 +441,6 @@ fun ExportRestoreScreen(
         }
       }
 
-      item {
-        Text(
-          text = "Uses Android's built-in file picker (Storage Access Framework). No storage permission is requested, and Android cloud auto-backup stays disabled.",
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
-      }
     }
   }
 
@@ -459,7 +452,7 @@ fun ExportRestoreScreen(
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
-            text = "This file is encrypted with AES-256-GCM. Enter its password to validate and preview the contents.",
+            text = "This backup is password-protected. Enter the password to continue.",
             style = MaterialTheme.typography.bodySmall,
           )
           OutlinedTextField(
@@ -506,7 +499,7 @@ fun ExportRestoreScreen(
           },
           modifier = Modifier.heightIn(min = 48.dp).testTag("restore_unlock_button"),
         ) {
-          Text("Unlock & Validate")
+          Text("Unlock")
         }
       },
       dismissButton = {
@@ -526,7 +519,7 @@ fun ExportRestoreScreen(
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text(
-            text = "Backup validated${if (wasEncrypted) " (decrypted)" else ""} · ${DateFormatHelper.formatShortDate(summary.exportedAt)}",
+            text = "Backup ready${if (wasEncrypted) " (decrypted)" else ""} · ${DateFormatHelper.formatShortDate(summary.exportedAt)}",
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
           )
@@ -541,7 +534,7 @@ fun ExportRestoreScreen(
             style = MaterialTheme.typography.bodySmall,
           )
           Text(
-            text = "Restoring will replace all current local records in one atomic operation. If anything fails, your existing data stays untouched.",
+            text = "Restoring replaces your current data. If anything fails, your existing data stays safe.",
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
           )

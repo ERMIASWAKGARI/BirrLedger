@@ -2,7 +2,10 @@ package com.example.ui.screens.sms
 
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ContentPaste
 import androidx.compose.material.icons.rounded.Inbox
 import androidx.compose.material.icons.rounded.Link
@@ -48,7 +52,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.local.entity.PendingSmsEntity
 import com.example.data.repository.LedgerResult
@@ -70,7 +76,7 @@ import com.example.ui.viewmodel.AiSmsUiState
 import com.example.ui.viewmodel.LedgerUiState
 import kotlinx.coroutines.launch
 
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class, ExperimentalLayoutApi::class)
 @Composable
 fun ReviewInboxScreen(
   uiState: LedgerUiState,
@@ -96,6 +102,7 @@ fun ReviewInboxScreen(
     note: String?,
     occurredAt: Long,
     reference: String?,
+    adjustToReportedBalance: Long?,
   ) -> LedgerResult<Long>,
   onConfirmWithPlanLink: suspend (
     pendingId: Long,
@@ -108,7 +115,6 @@ fun ReviewInboxScreen(
     note: String?,
   ) -> LedgerResult<Long>,
   onIgnorePending: (Long) -> Unit,
-  onRecordAdjustment: (accountId: Long, differenceSantim: Long, note: String, ref: String?) -> Unit,
 ) {
   BackHandler(onBack = onBack)
   val context = LocalContext.current
@@ -126,6 +132,7 @@ fun ReviewInboxScreen(
   var selectedTab by remember { mutableIntStateOf(if (pendingItems.isNotEmpty() || unrecognisedItems.isEmpty()) 0 else 1) }
   var activeReviewItem by remember { mutableStateOf<PendingSmsEntity?>(null) }
   var activeAiDraft by remember { mutableStateOf<AiParsedSmsDraft?>(null) }
+  var activeReviewAutoAdjust by remember { mutableStateOf(false) }
   var activeAiAssistItem by remember { mutableStateOf<PendingSmsEntity?>(null) }
   var activeLinkPlanItem by remember { mutableStateOf<PendingSmsEntity?>(null) }
   var suggestedCategoryId by remember { mutableStateOf<Long?>(null) }
@@ -137,9 +144,14 @@ fun ReviewInboxScreen(
         uiState.debts.any { it.status == DebtStatus.OPEN }
     }
 
-  fun openReview(item: PendingSmsEntity, aiDraft: AiParsedSmsDraft? = null) {
+  fun openReview(
+    item: PendingSmsEntity,
+    aiDraft: AiParsedSmsDraft? = null,
+    autoAdjustToSms: Boolean = false,
+  ) {
     activeReviewItem = item
     activeAiDraft = aiDraft
+    activeReviewAutoAdjust = autoAdjustToSms
     suggestedCategoryId = null
     val cp = aiDraft?.counterparty ?: item.parsedCounterparty
     scope.launch {
@@ -192,12 +204,26 @@ fun ReviewInboxScreen(
         Tab(
           selected = selectedTab == 0,
           onClick = { selectedTab = 0 },
-          text = { Text("Pending (${pendingItems.size})") },
+          text = {
+            Text(
+              text = "Pending (${pendingItems.size})",
+              maxLines = 1,
+              softWrap = false,
+              overflow = TextOverflow.Ellipsis,
+            )
+          },
         )
         Tab(
           selected = selectedTab == 1,
           onClick = { selectedTab = 1 },
-          text = { Text("Unrecognised (${unrecognisedItems.size})") },
+          text = {
+            Text(
+              text = "Unrecognised (${unrecognisedItems.size})",
+              maxLines = 1,
+              softWrap = false,
+              overflow = TextOverflow.Ellipsis,
+            )
+          },
         )
       }
 
@@ -220,8 +246,24 @@ fun ReviewInboxScreen(
             val suggestedAccount = uiState.accounts.firstOrNull { it.id == item.suggestedAccountId }
             val currentBal = item.suggestedAccountId?.let { uiState.accountBalances[it] }
             val discrepancy =
-              if (item.parsedBalance != null && currentBal != null && item.suggestedAccountId != null) {
-                BalanceCalculator.checkDiscrepancy(item.suggestedAccountId, currentBal, item.parsedBalance)
+              if (
+                item.parsedBalance != null &&
+                item.parsedAmount != null &&
+                currentBal != null &&
+                item.suggestedAccountId != null
+              ) {
+                val txDelta =
+                  BalanceCalculator.projectedDeltaForPendingSms(
+                    direction = item.parsedDirection ?: SmsDirection.OUT,
+                    amountSantim = item.parsedAmount,
+                    feeSantim = item.parsedFee ?: 0L,
+                  )
+                BalanceCalculator.checkPendingSmsDiscrepancy(
+                  accountId = item.suggestedAccountId,
+                  currentBalance = currentBal,
+                  txDeltaOnSourceAccount = txDelta,
+                  reportedBalance = item.parsedBalance,
+                )
               } else null
 
             Card(
@@ -234,11 +276,19 @@ fun ReviewInboxScreen(
                   horizontalArrangement = Arrangement.SpaceBetween,
                   verticalAlignment = Alignment.CenterVertically,
                 ) {
-                  Text(item.senderId, style = MaterialTheme.typography.titleMedium)
                   Text(
-                    DateFormatHelper.formatShortDate(item.receivedAt),
+                    text = item.senderId,
+                    style = MaterialTheme.typography.titleMedium,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                    modifier = Modifier.weight(1f).padding(end = 8.dp),
+                  )
+                  Text(
+                    text = DateFormatHelper.formatShortDate(item.receivedAt),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    maxLines = 1,
+                    softWrap = false,
                   )
                 }
 
@@ -270,53 +320,87 @@ fun ReviewInboxScreen(
                   item.parsedReference?.let {
                     Text("Ref: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                   }
-                  if (discrepancy != null && discrepancy.hasDiscrepancy) {
-                    Surface(
-                      shape = RoundedCornerShape(12.dp),
-                      color = MaterialTheme.colorScheme.secondaryContainer,
-                      modifier = Modifier.fillMaxWidth(),
-                    ) {
-                      Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                        Row(verticalAlignment = Alignment.CenterVertically) {
-                          Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = ledgerColors.warning)
+                  if (discrepancy != null && currentBal != null) {
+                    if (!discrepancy.hasDiscrepancy) {
+                      Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.65f),
+                        modifier = Modifier.fillMaxWidth().testTag("inbox_balance_match_${item.id}"),
+                      ) {
+                        Row(
+                          modifier = Modifier.padding(10.dp),
+                          verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                          Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = ledgerColors.income)
                           Text(
-                            text = " Balance differs by ${MoneyMath.formatEtb(discrepancy.difference, showPlusSign = true)}",
-                            style = MaterialTheme.typography.labelLarge,
+                            text = " Balance will match SMS after confirming (${MoneyMath.formatEtb(discrepancy.reportedBalance)})",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = MaterialTheme.colorScheme.onPrimaryContainer,
                           )
                         }
-                        Text(
-                          text = "App: ${MoneyMath.formatEtb(discrepancy.calculatedBalance)} · SMS: ${MoneyMath.formatEtb(discrepancy.reportedBalance)}",
-                          style = MaterialTheme.typography.bodySmall,
-                        )
-                        TextButton(
-                          onClick = {
-                            onRecordAdjustment(
-                              discrepancy.accountId,
-                              discrepancy.difference,
-                              "Balance adjustment from SMS (${item.senderId})",
-                              item.parsedReference,
+                      }
+                    } else {
+                      Surface(
+                        shape = RoundedCornerShape(12.dp),
+                        color = MaterialTheme.colorScheme.secondaryContainer,
+                        modifier = Modifier.fillMaxWidth().testTag("inbox_balance_gap_${item.id}"),
+                      ) {
+                        Column(modifier = Modifier.padding(10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                          Row(verticalAlignment = Alignment.CenterVertically) {
+                            Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = ledgerColors.warning)
+                            Text(
+                              text = " Prior balance gap: ${MoneyMath.formatEtb(discrepancy.difference, showPlusSign = true)}",
+                              style = MaterialTheme.typography.labelLarge,
                             )
-                          },
-                          modifier = Modifier.heightIn(min = 48.dp),
-                        ) {
-                          Text("Add adjustment entry")
+                          }
+                          Text(
+                            text = "Now: ${MoneyMath.formatEtb(currentBal)} · After SMS: ${MoneyMath.formatEtb(discrepancy.calculatedBalance)} · SMS says: ${MoneyMath.formatEtb(discrepancy.reportedBalance)}",
+                            style = MaterialTheme.typography.bodySmall,
+                          )
+                          TextButton(
+                            onClick = { openReview(item, autoAdjustToSms = true) },
+                            modifier = Modifier.heightIn(min = 48.dp).testTag("inbox_review_fix_gap_${item.id}"),
+                          ) {
+                            Text("Confirm & fix gap together")
+                          }
                         }
                       }
                     }
                   }
 
-                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                      onClick = { openReview(item) },
-                      modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("inbox_confirm_${item.id}"),
-                    ) {
-                      Text("Confirm / Edit")
-                    }
-                    OutlinedButton(
-                      onClick = { onIgnorePending(item.id) },
-                      modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                      Text("Ignore")
+                  val fontScale = LocalDensity.current.fontScale
+                  BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val stack = maxWidth < 300.dp || fontScale > 1.25f
+                    if (stack) {
+                      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                          onClick = { openReview(item) },
+                          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("inbox_confirm_${item.id}"),
+                        ) {
+                          Text("Confirm / Edit", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                          onClick = { onIgnorePending(item.id) },
+                          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                          Text("Ignore", maxLines = 1, softWrap = false)
+                        }
+                      }
+                    } else {
+                      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                          onClick = { openReview(item) },
+                          modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("inbox_confirm_${item.id}"),
+                        ) {
+                          Text("Confirm / Edit", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        }
+                        OutlinedButton(
+                          onClick = { onIgnorePending(item.id) },
+                          modifier = Modifier.heightIn(min = 48.dp),
+                        ) {
+                          Text("Ignore", maxLines = 1, softWrap = false)
+                        }
+                      }
                     }
                   }
                   if (hasLinkablePlans) {
@@ -326,28 +410,43 @@ fun ReviewInboxScreen(
                     ) {
                       Icon(Icons.Rounded.Link, contentDescription = null)
                       Spacer(Modifier.width(6.dp))
-                      Text("Link to Plan (Bill, Goal, Equb, Debt)")
+                      Text("Link to Plan (Bill, Goal, Equb, Debt)", maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                   }
                 } else {
-                  Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                    Button(
-                      onClick = { openReview(item) },
-                      modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                      Text("Enter")
-                    }
-                    OutlinedButton(
-                      onClick = { onCreateTemplateFromSms(item.senderId, item.body) },
-                      modifier = Modifier.weight(1f).heightIn(min = 48.dp),
-                    ) {
-                      Text("Template")
-                    }
-                    TextButton(
-                      onClick = { onIgnorePending(item.id) },
-                      modifier = Modifier.heightIn(min = 48.dp),
-                    ) {
-                      Text("Ignore")
+                  val fontScale = LocalDensity.current.fontScale
+                  BoxWithConstraints(modifier = Modifier.fillMaxWidth()) {
+                    val stack = maxWidth < 290.dp || fontScale > 1.25f
+                    if (stack) {
+                      Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                          onClick = { openReview(item) },
+                          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                          Text("Enter", maxLines = 1, softWrap = false)
+                        }
+                        OutlinedButton(
+                          onClick = { onCreateTemplateFromSms(item.senderId, item.body) },
+                          modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
+                        ) {
+                          Text("Template", maxLines = 1, softWrap = false)
+                        }
+                      }
+                    } else {
+                      Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        Button(
+                          onClick = { openReview(item) },
+                          modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        ) {
+                          Text("Enter", maxLines = 1, softWrap = false)
+                        }
+                        OutlinedButton(
+                          onClick = { onCreateTemplateFromSms(item.senderId, item.body) },
+                          modifier = Modifier.weight(1f).heightIn(min = 48.dp),
+                        ) {
+                          Text("Template", maxLines = 1, softWrap = false)
+                        }
+                      }
                     }
                   }
                   OutlinedButton(
@@ -359,16 +458,30 @@ fun ReviewInboxScreen(
                   ) {
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Parse / Draft Template")
+                    Text("Parse / Draft Template", maxLines = 1, overflow = TextOverflow.Ellipsis)
                   }
-                  if (hasLinkablePlans) {
+                  FlowRow(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                  ) {
+                    if (hasLinkablePlans) {
+                      TextButton(
+                        onClick = { activeLinkPlanItem = item },
+                        modifier = Modifier.heightIn(min = 48.dp).testTag("inbox_link_plan_${item.id}"),
+                      ) {
+                        Icon(Icons.Rounded.Link, contentDescription = null)
+                        Spacer(Modifier.width(6.dp))
+                        Text("Link to Plan", maxLines = 1, softWrap = false)
+                      }
+                    } else {
+                      Spacer(Modifier.width(1.dp))
+                    }
                     TextButton(
-                      onClick = { activeLinkPlanItem = item },
-                      modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("inbox_link_plan_${item.id}"),
+                      onClick = { onIgnorePending(item.id) },
+                      modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                      Icon(Icons.Rounded.Link, contentDescription = null)
-                      Spacer(Modifier.width(6.dp))
-                      Text("Link to Plan (Bill, Goal, Equb, Debt)")
+                      Text("Ignore", maxLines = 1, softWrap = false)
                     }
                   }
                 }
@@ -412,13 +525,20 @@ fun ReviewInboxScreen(
       prefillReference = effectiveReference,
       prefillNote = effectiveNote,
       prefillOccurredAt = item.receivedAt,
+      accountBalances = uiState.accountBalances,
+      reportedBalanceSantim = draft?.balanceSantim ?: item.parsedBalance,
+      initialAutoAdjustToReportedBalance = activeReviewAutoAdjust,
       onLookupLastCategory = onLookupLastCategory,
       onDismiss = {
         activeReviewItem = null
         activeAiDraft = null
+        activeReviewAutoAdjust = false
+      },
+      onSaveWithReconciliation = { _, accId, toAccId, type, amount, fee, catId, counterparty, note, occurredAt, ref, adjustTo ->
+        onConfirmPending(item.id, accId, toAccId, type, amount, fee, catId, counterparty, note, occurredAt, ref, adjustTo)
       },
       onSave = { _, accId, toAccId, type, amount, fee, catId, counterparty, note, occurredAt, ref ->
-        onConfirmPending(item.id, accId, toAccId, type, amount, fee, catId, counterparty, note, occurredAt, ref)
+        onConfirmPending(item.id, accId, toAccId, type, amount, fee, catId, counterparty, note, occurredAt, ref, null)
       },
     )
   }

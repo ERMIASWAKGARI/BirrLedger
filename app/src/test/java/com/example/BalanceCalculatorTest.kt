@@ -3,6 +3,7 @@ package com.example
 import com.example.domain.ledger.BalanceCalculator
 import com.example.domain.model.AccountSnapshot
 import com.example.domain.model.FlowDirection
+import com.example.domain.model.SmsDirection
 import com.example.domain.model.TransactionRecord
 import com.example.domain.model.TransactionType
 import java.util.Calendar
@@ -191,6 +192,64 @@ class BalanceCalculatorTest {
     val mismatch = BalanceCalculator.checkDiscrepancy(bank.id, 500_000L, 495_000L)
     assertTrue(mismatch.hasDiscrepancy)
     assertEquals(-5_000L, mismatch.difference)
+  }
+
+  @Test
+  fun pendingSmsDiscrepancy_doesNotFlagThePendingTransactionItself() {
+    // App balance: ETB 1,000.00. SMS: spent ETB 200.00 + fee ETB 5.00, remaining ETB 795.00.
+    val outDelta = BalanceCalculator.projectedDeltaForPendingSms(SmsDirection.OUT, 20_000L, 500L)
+    val match = BalanceCalculator.checkPendingSmsDiscrepancy(
+      accountId = telebirr.id,
+      currentBalance = 100_000L,
+      txDeltaOnSourceAccount = outDelta,
+      reportedBalance = 79_500L,
+    )
+    assertFalse(match.hasDiscrepancy)
+    assertEquals(79_500L, match.calculatedBalance)
+    assertEquals(0L, match.difference)
+
+    // True prior gap: SMS says remaining ETB 700.00 -> gap is -ETB 95.00 (NOT -ETB 300.00!).
+    val gap = BalanceCalculator.checkPendingSmsDiscrepancy(
+      accountId = telebirr.id,
+      currentBalance = 100_000L,
+      txDeltaOnSourceAccount = outDelta,
+      reportedBalance = 70_000L,
+    )
+    assertTrue(gap.hasDiscrepancy)
+    assertEquals(79_500L, gap.calculatedBalance)
+    assertEquals(-9_500L, gap.difference)
+
+    // Income SMS with fee: App ETB 1,000.00 + ETB 500.00 - ETB 2.00 fee = ETB 1,498.00.
+    val inDelta = BalanceCalculator.projectedDeltaForPendingSms(SmsDirection.IN, 50_000L, 200L)
+    val inMatch = BalanceCalculator.checkPendingSmsDiscrepancy(
+      accountId = telebirr.id,
+      currentBalance = 100_000L,
+      txDeltaOnSourceAccount = inDelta,
+      reportedBalance = 149_800L,
+    )
+    assertFalse(inMatch.hasDiscrepancy)
+    assertEquals(149_800L, inMatch.calculatedBalance)
+
+    // Transfer draft delta matches outgoing source-account impact.
+    assertEquals(-20_500L, BalanceCalculator.projectedSourceDelta(TransactionType.TRANSFER, 20_000L, 500L))
+  }
+
+  @Test
+  fun incomeByCategory_groupsOnlyTrueIncomeEntries() {
+    val txs =
+      listOf(
+        TransactionRecord(id = 1L, accountId = bank.id, type = TransactionType.INCOME, amount = 300_000L, categoryId = 20L),
+        TransactionRecord(id = 2L, accountId = bank.id, type = TransactionType.INCOME, amount = 50_000L, categoryId = 20L),
+        TransactionRecord(id = 3L, accountId = telebirr.id, type = TransactionType.INCOME, amount = 25_000L, categoryId = null),
+        TransactionRecord(id = 4L, accountId = bank.id, type = TransactionType.BORROW, amount = 100_000L, categoryId = 21L),
+        TransactionRecord(id = 5L, accountId = bank.id, type = TransactionType.EQUB_PAYOUT, amount = 200_000L, categoryId = 22L),
+        TransactionRecord(id = 6L, accountId = bank.id, type = TransactionType.ADJUSTMENT, amount = 10_000L, direction = FlowDirection.IN),
+      )
+
+    val byCat = BalanceCalculator.incomeByCategory(txs)
+    assertEquals(350_000L, byCat[20L])
+    assertEquals(25_000L, byCat[-1L])
+    assertEquals(2, byCat.size)
   }
 
   @Test

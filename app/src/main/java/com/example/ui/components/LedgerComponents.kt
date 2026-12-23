@@ -4,6 +4,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -30,6 +31,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
@@ -101,33 +103,59 @@ fun LedgerProgressBar(
       else -> MaterialTheme.colorScheme.primary
     }
 
-  Column(modifier = modifier.fillMaxWidth()) {
-    Row(
-      modifier = Modifier.fillMaxWidth(),
-      horizontalArrangement = Arrangement.SpaceBetween,
-      verticalAlignment = Alignment.CenterVertically,
-    ) {
-      Text(
-        text = label,
-        style = MaterialTheme.typography.titleMedium,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-        modifier = Modifier.weight(1f),
-      )
-      Spacer(Modifier.width(8.dp))
-      Text(
-        text =
-          if (limitSantim > 0L) {
-            "${MoneyMath.formatEtb(currentSantim)} / ${MoneyMath.formatEtb(limitSantim)}"
-          } else {
-            MoneyMath.formatEtb(currentSantim)
-          },
-        style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
-        color = barColor,
-        fontWeight = FontWeight.SemiBold,
-      )
+  val amountSummary =
+    if (limitSantim > 0L) {
+      "${MoneyMath.formatEtb(currentSantim)} / ${MoneyMath.formatEtb(limitSantim)}"
+    } else {
+      MoneyMath.formatEtb(currentSantim)
     }
-    Spacer(Modifier.height(8.dp))
+  val fontScale = LocalDensity.current.fontScale
+
+  BoxWithConstraints(modifier = modifier.fillMaxWidth()) {
+    val stackHeader = maxWidth < 320.dp || fontScale > 1.15f
+    Column(modifier = Modifier.fillMaxWidth()) {
+      if (stackHeader) {
+        Text(
+          text = label,
+          style = MaterialTheme.typography.titleMedium,
+          maxLines = 2,
+          overflow = TextOverflow.Ellipsis,
+        )
+        Spacer(Modifier.height(2.dp))
+        Text(
+          text = amountSummary,
+          style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+          color = barColor,
+          fontWeight = FontWeight.SemiBold,
+          maxLines = 1,
+          overflow = TextOverflow.Ellipsis,
+        )
+      } else {
+        Row(
+          modifier = Modifier.fillMaxWidth(),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Text(
+            text = label,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f),
+          )
+          Spacer(Modifier.width(8.dp))
+          Text(
+            text = amountSummary,
+            style = MaterialTheme.typography.bodyMedium.copy(fontFeatureSettings = "tnum"),
+            color = barColor,
+            fontWeight = FontWeight.SemiBold,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+          )
+        }
+      }
+      Spacer(Modifier.height(8.dp))
     LinearProgressIndicator(
       progress = { ratio.coerceIn(0f, 1f) },
       color = barColor,
@@ -135,13 +163,14 @@ fun LedgerProgressBar(
       strokeCap = StrokeCap.Round,
       modifier = Modifier.fillMaxWidth().height(10.dp).clip(RoundedCornerShape(5.dp)),
     )
-    if (subtitle != null) {
-      Spacer(Modifier.height(6.dp))
-      Text(
-        text = subtitle,
-        style = MaterialTheme.typography.bodySmall,
-        color = MaterialTheme.colorScheme.onSurfaceVariant,
-      )
+      if (subtitle != null) {
+        Spacer(Modifier.height(6.dp))
+        Text(
+          text = subtitle,
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
     }
   }
 }
@@ -166,66 +195,80 @@ fun LedgerListRow(
   val clickableModifier =
     if (onClick != null) modifier.clickable(onClick = onClick) else modifier
 
-  Row(
-    modifier =
-      clickableModifier
-        .fillMaxWidth()
-        .heightIn(min = 60.dp)
-        .padding(horizontal = 16.dp, vertical = 10.dp),
-    verticalAlignment = Alignment.CenterVertically,
-  ) {
-    Box(
-      contentAlignment = Alignment.Center,
+  BoxWithConstraints(modifier = clickableModifier.fillMaxWidth()) {
+    val isCompact = maxWidth < 340.dp
+    val horizontalPad = if (isCompact) 12.dp else 16.dp
+    val iconBoxSize = if (isCompact) 38.dp else 42.dp
+    val iconSize = if (isCompact) 20.dp else 22.dp
+    val gap = if (isCompact) 10.dp else 12.dp
+
+    Row(
       modifier =
-        Modifier.size(42.dp).clip(RoundedCornerShape(12.dp)).background(iconContainerColor),
+        Modifier
+          .fillMaxWidth()
+          .heightIn(min = 60.dp)
+          .padding(horizontal = horizontalPad, vertical = 10.dp),
+      verticalAlignment = Alignment.CenterVertically,
     ) {
-      Icon(
-        imageVector = icon,
-        contentDescription = null,
-        tint = iconTint,
-        modifier = Modifier.size(22.dp),
-      )
-    }
-    Spacer(Modifier.width(12.dp))
-    Column(modifier = Modifier.weight(1f)) {
-      Text(
-        text = title,
-        style = MaterialTheme.typography.titleMedium,
-        color = MaterialTheme.colorScheme.onSurface,
-        maxLines = 1,
-        overflow = TextOverflow.Ellipsis,
-      )
-      if (!subtitle.isNullOrBlank()) {
-        Spacer(Modifier.height(2.dp))
+      Box(
+        contentAlignment = Alignment.Center,
+        modifier =
+          Modifier.size(iconBoxSize).clip(RoundedCornerShape(12.dp)).background(iconContainerColor),
+      ) {
+        Icon(
+          imageVector = icon,
+          contentDescription = null,
+          tint = iconTint,
+          modifier = Modifier.size(iconSize),
+        )
+      }
+      Spacer(Modifier.width(gap))
+      Column(modifier = Modifier.weight(1f)) {
         Text(
-          text = subtitle,
-          style = MaterialTheme.typography.bodySmall,
-          color = MaterialTheme.colorScheme.onSurfaceVariant,
+          text = title,
+          style = MaterialTheme.typography.titleMedium,
+          color = MaterialTheme.colorScheme.onSurface,
           maxLines = 1,
           overflow = TextOverflow.Ellipsis,
         )
-      }
-    }
-    if (trailingContent != null) {
-      Spacer(Modifier.width(8.dp))
-      trailingContent()
-    } else if (trailingTitle != null) {
-      Spacer(Modifier.width(8.dp))
-      Column(horizontalAlignment = Alignment.End) {
-        Text(
-          text = trailingTitle,
-          style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
-          color = trailingColor,
-          maxLines = 1,
-        )
-        if (!trailingSubtitle.isNullOrBlank()) {
+        if (!subtitle.isNullOrBlank()) {
           Spacer(Modifier.height(2.dp))
           Text(
-            text = trailingSubtitle,
-            style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+            text = subtitle,
+            style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
           )
+        }
+      }
+      if (trailingContent != null) {
+        Spacer(Modifier.width(8.dp))
+        trailingContent()
+      } else if (trailingTitle != null) {
+        Spacer(Modifier.width(8.dp))
+        Column(horizontalAlignment = Alignment.End) {
+          Text(
+            text = trailingTitle,
+            style =
+              if (isCompact) MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum", fontWeight = FontWeight.SemiBold)
+              else MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+            color = trailingColor,
+            maxLines = 1,
+            softWrap = false,
+            overflow = TextOverflow.Ellipsis,
+          )
+          if (!trailingSubtitle.isNullOrBlank()) {
+            Spacer(Modifier.height(2.dp))
+            Text(
+              text = trailingSubtitle,
+              style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 1,
+              softWrap = false,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
         }
       }
     }

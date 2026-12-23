@@ -1,5 +1,4 @@
-# Project-specific ProGuard / R8 rules for BirrLedger.
-# Safe to keep even while isMinifyEnabled is false; protects release builds if shrinking is enabled later.
+# Project-specific ProGuard / R8 rules for BirrLedger release builds.
 
 # Preserve useful stack traces for crash diagnostics without leaking local paths.
 -keepattributes SourceFile,LineNumberTable
