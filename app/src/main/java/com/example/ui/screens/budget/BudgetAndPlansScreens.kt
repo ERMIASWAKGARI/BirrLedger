@@ -25,6 +25,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Add
+import androidx.compose.material.icons.rounded.Assessment
 import androidx.compose.material.icons.rounded.CalendarMonth
 import androidx.compose.material.icons.rounded.PieChart
 import androidx.compose.material3.AlertDialog
@@ -44,6 +45,7 @@ import androidx.compose.material3.MenuAnchorType
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Slider
 import androidx.compose.material3.Surface
+import androidx.compose.material3.Switch
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.material3.minimumInteractiveComponentSize
@@ -76,6 +78,8 @@ import com.example.ui.components.LedgerProgressBar
 import com.example.ui.components.MoneyField
 import com.example.ui.components.SixMonthIncomeExpenseChart
 import com.example.ui.theme.LocalLedgerColors
+import com.example.ui.util.AppStrings
+import com.example.ui.util.DateFormatHelper
 import com.example.ui.viewmodel.LedgerUiState
 import kotlin.math.roundToInt
 import kotlinx.coroutines.launch
@@ -84,7 +88,7 @@ import kotlinx.coroutines.launch
 @Composable
 fun BudgetScreen(
   uiState: LedgerUiState,
-  onSaveBudget: suspend (categoryId: Long?, limitSantim: Long) -> LedgerResult<Long>,
+  onSaveBudget: suspend (categoryId: Long?, limitSantim: Long, rolloverEnabled: Boolean) -> LedgerResult<Long>,
   onDeleteBudget: (categoryId: Long?) -> Unit,
   onSetPaydayDay: (Int) -> Unit,
   onSaveCategory: suspend (
@@ -95,9 +99,11 @@ fun BudgetScreen(
     colorHex: Long,
     archived: Boolean,
   ) -> LedgerResult<Long>,
+  onOpenMonthlyReport: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
   val ledgerColors = LocalLedgerColors.current
+  val lang = uiState.settings.appLanguage
   val categoriesById = remember(uiState.categories) { uiState.categories.associateBy { it.id } }
   val expenseCategories =
     remember(uiState.categories) {
@@ -151,13 +157,13 @@ fun BudgetScreen(
       ) {
         Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
           Text(
-            text = "Budget",
+            text = AppStrings.navBudget(uiState.settings.appLanguage),
             style = MaterialTheme.typography.headlineMedium,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
           )
           Text(
-            text = uiState.currentPeriod?.rangeLabel ?: "Current month",
+            text = uiState.currentPeriod?.let { DateFormatHelper.formatPeriodRange(it) } ?: AppStrings.tr(lang, "Current month", "የአሁኑ ወር", "Ji'a kana"),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,
@@ -167,7 +173,7 @@ fun BudgetScreen(
         AssistChip(
           onClick = { showStartDayDialog = true },
           leadingIcon = { Icon(Icons.Rounded.CalendarMonth, contentDescription = null) },
-          label = { Text("Day ${uiState.settings.paydayStartDay}", maxLines = 1, softWrap = false) },
+          label = { Text(AppStrings.tr(lang, "Day ${uiState.settings.paydayStartDay}", "ቀን ${uiState.settings.paydayStartDay}", "Guyyaa ${uiState.settings.paydayStartDay}"), maxLines = 1, softWrap = false) },
           modifier = Modifier.heightIn(min = 48.dp).testTag("budget_start_day_chip"),
         )
       }
@@ -187,7 +193,7 @@ fun BudgetScreen(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(
-              text = "Overall Monthly Limit",
+              text = AppStrings.tr(lang, "Overall Monthly Limit", "አጠቃላይ ወርሃዊ ገደብ", "Daangaa Ji'aa Waliigalaa"),
               style = MaterialTheme.typography.titleLarge,
               maxLines = 2,
               overflow = TextOverflow.Ellipsis,
@@ -197,35 +203,74 @@ fun BudgetScreen(
               onClick = { editingBudget = true to overall },
               modifier = Modifier.heightIn(min = 48.dp).testTag("set_overall_budget_button"),
             ) {
-              Text(if (overall == null) "Set limit" else "Edit", maxLines = 1, softWrap = false)
+              Text(if (overall == null) AppStrings.tr(lang, "Set limit", "ገደብ አዘጋጅ", "Daangaa kaa'i") else AppStrings.edit(lang), maxLines = 1, softWrap = false)
             }
           }
 
           if (overall == null) {
             Text(
-              text =
-                "Spent ${MoneyMath.formatEtb(uiState.currentPeriodSummary.spending)} " +
-                  "of income ${MoneyMath.formatEtb(uiState.currentPeriodSummary.income)}. " +
-                  "Set a monthly limit to track spending.",
+              text = AppStrings.tr(
+                lang,
+                "Spent ${MoneyMath.formatEtb(uiState.currentPeriodSummary.spending)} of income ${MoneyMath.formatEtb(uiState.currentPeriodSummary.income)}. Set a monthly limit to track spending.",
+                "ከገቢ ${MoneyMath.formatEtb(uiState.currentPeriodSummary.income)} ውስጥ ${MoneyMath.formatEtb(uiState.currentPeriodSummary.spending)} ወጥቷል። ወጪን ለመከታተል ወርሃዊ ገደብ ያዘጋጁ።",
+                "Galii ${MoneyMath.formatEtb(uiState.currentPeriodSummary.income)} keessaa ${MoneyMath.formatEtb(uiState.currentPeriodSummary.spending)} baheera. Baasii hordofuuf daangaa ji'aa kaa'i.",
+              ),
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           } else {
+            val rolloverSuffix =
+              when {
+                overall.rolloverSantim > 0L -> AppStrings.tr(lang, " · +${MoneyMath.formatEtb(overall.rolloverSantim)} rolled over", " · +${MoneyMath.formatEtb(overall.rolloverSantim)} ተሸጋግሯል", " · +${MoneyMath.formatEtb(overall.rolloverSantim)} darbe")
+                overall.rolloverEnabled -> AppStrings.tr(lang, " · Rollover on", " · ማሸጋገር በርቷል", " · Dabarsi banameera")
+                else -> ""
+              }
             val statusText =
               when (overall.threshold) {
                 BudgetThreshold.EXCEEDED_100 ->
-                  "Exceeded by ${MoneyMath.formatEtb(-overall.remainingSantim)} (${overall.percentWhole}%)"
+                  AppStrings.tr(lang, "Exceeded by ${MoneyMath.formatEtb(-overall.remainingSantim)} (${overall.percentWhole}%)$rolloverSuffix", "በ${MoneyMath.formatEtb(-overall.remainingSantim)} አልፏል (${overall.percentWhole}%)$rolloverSuffix", "${MoneyMath.formatEtb(-overall.remainingSantim)} darbeera (${overall.percentWhole}%)$rolloverSuffix")
                 BudgetThreshold.WARNING_80 ->
-                  "Warning: ${overall.percentWhole}% used · ${MoneyMath.formatEtb(overall.remainingSantim)} left"
+                  AppStrings.tr(lang, "Warning: ${overall.percentWhole}% used · ${MoneyMath.formatEtb(overall.remainingSantim)} left$rolloverSuffix", "ማስጠንቀቂያ: ${overall.percentWhole}% ጥቅም ላይ ውሏል · ${MoneyMath.formatEtb(overall.remainingSantim)} ቀርቷል$rolloverSuffix", "Akeekkachiisa: ${overall.percentWhole}% itti fayyadame · ${MoneyMath.formatEtb(overall.remainingSantim)} hafe$rolloverSuffix")
                 BudgetThreshold.NORMAL ->
-                  "${overall.percentWhole}% used · ${MoneyMath.formatEtb(overall.remainingSantim)} left"
+                  AppStrings.tr(lang, "${overall.percentWhole}% used · ${MoneyMath.formatEtb(overall.remainingSantim)} left$rolloverSuffix", "${overall.percentWhole}% ጥቅም ላይ ውሏል · ${MoneyMath.formatEtb(overall.remainingSantim)} ቀርቷል$rolloverSuffix", "${overall.percentWhole}% itti fayyadame · ${MoneyMath.formatEtb(overall.remainingSantim)} hafe$rolloverSuffix")
               }
             LedgerProgressBar(
-              label = "Total spending (incl. Fees)",
+              label = AppStrings.tr(lang, "Total spending (incl. Fees)", "ጠቅላላ ወጪ (ክፍያን ጨምሮ)", "Baasii waliigalaa (kaffaltii dabalatee)"),
               currentSantim = overall.spentSantim,
               limitSantim = overall.limitSantim,
               subtitle = statusText,
             )
+            Surface(
+              shape = RoundedCornerShape(12.dp),
+              color =
+                if (overall.remainingSantim > 0L) MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)
+                else MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.65f),
+              modifier = Modifier.fillMaxWidth().testTag("budget_safe_to_spend_card"),
+            ) {
+              Row(
+                modifier = Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 10.dp),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+              ) {
+                Text(
+                  text = AppStrings.safePerDayLabel(uiState.settings.appLanguage, uiState.daysRemainingInPeriod),
+                  style = MaterialTheme.typography.labelLarge,
+                  color =
+                    if (overall.remainingSantim > 0L) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onErrorContainer,
+                  modifier = Modifier.weight(1f).padding(end = 8.dp),
+                )
+                Text(
+                  text = MoneyMath.formatEtb(overall.safeToSpendPerDay(uiState.daysRemainingInPeriod)),
+                  style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
+                  color =
+                    if (overall.remainingSantim > 0L) MaterialTheme.colorScheme.onPrimaryContainer
+                    else MaterialTheme.colorScheme.onErrorContainer,
+                  maxLines = 1,
+                  softWrap = false,
+                )
+              }
+            }
           }
 
           if (uiState.currentPeriodSummary.fees > 0L || uiState.currentPeriodSummary.equbSavings > 0L) {
@@ -236,20 +281,73 @@ fun BudgetScreen(
               verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
               Text(
-                text = "Fees: ${MoneyMath.formatEtb(uiState.currentPeriodSummary.fees)}",
+                text = "${AppStrings.fees(lang)}: ${MoneyMath.formatEtb(uiState.currentPeriodSummary.fees)}",
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(end = 12.dp),
               )
               if (uiState.currentPeriodSummary.equbSavings > 0L) {
                 Text(
-                  text = "Equb savings: ${MoneyMath.formatEtb(uiState.currentPeriodSummary.equbSavings)}",
+                  text = "${AppStrings.tr(lang, "Equb savings", "እቁብ ቁጠባ", "Qusannaa iqqubii")}: ${MoneyMath.formatEtb(uiState.currentPeriodSummary.equbSavings)}",
                   style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                   color = ledgerColors.income,
                 )
               }
             }
           }
+        }
+      }
+    }
+
+    // Month-over-month report & PDF export entry
+    item {
+      Card(
+        shape = RoundedCornerShape(20.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        modifier =
+          Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(20.dp))
+            .clickable(onClick = onOpenMonthlyReport)
+            .testTag("open_monthly_report_card"),
+      ) {
+        Row(
+          modifier = Modifier.fillMaxWidth().padding(18.dp),
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Box(
+            contentAlignment = Alignment.Center,
+            modifier =
+              Modifier
+                .size(44.dp)
+                .clip(RoundedCornerShape(12.dp))
+                .background(MaterialTheme.colorScheme.secondaryContainer),
+          ) {
+            Icon(
+              Icons.Rounded.Assessment,
+              contentDescription = null,
+              tint = MaterialTheme.colorScheme.onSecondaryContainer,
+            )
+          }
+          Spacer(Modifier.width(12.dp))
+          Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
+            Text(
+              text = AppStrings.monthlyReport(uiState.settings.appLanguage),
+              style = MaterialTheme.typography.titleMedium,
+            )
+            Text(
+              text = AppStrings.tr(lang, "Compare vs. last month, top merchants & export PDF", "ከባለፈው ወር ጋር ያወዳድሩ፣ ዋና ነጋዴዎች እና PDF ይላኩ", "Ji'a darbe waliin madaali, daldaltoota gurguddoo fi PDF baasi"),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+              maxLines = 2,
+              overflow = TextOverflow.Ellipsis,
+            )
+          }
+          Text(
+            text = AppStrings.open(lang),
+            style = MaterialTheme.typography.labelLarge,
+            color = MaterialTheme.colorScheme.primary,
+          )
         }
       }
     }
@@ -267,7 +365,7 @@ fun BudgetScreen(
             verticalAlignment = Alignment.CenterVertically,
           ) {
             Text(
-              text = "Category Limits",
+              text = AppStrings.tr(lang, "Category Limits", "የምድብ ገደቦች", "Daangaa Gosa"),
               style = MaterialTheme.typography.titleLarge,
               maxLines = 1,
               overflow = TextOverflow.Ellipsis,
@@ -279,24 +377,30 @@ fun BudgetScreen(
             ) {
               Icon(Icons.Rounded.Add, contentDescription = null)
               Spacer(Modifier.width(4.dp))
-              Text("Add", maxLines = 1, softWrap = false)
+              Text(AppStrings.add(lang), maxLines = 1, softWrap = false)
             }
           }
 
           if (uiState.categoryBudgets.isEmpty()) {
             Text(
-              text = "Optionally cap big categories like Food, Transport, Rent, or Airtime.",
+              text = AppStrings.tr(lang, "Optionally cap big categories like Food, Transport, Rent, or Airtime.", "እንደ ምግብ፣ ትራንስፖርት፣ ኪራይ ወይም አየር ሰዓት ላሉ ትላልቅ ምድቦች ገደብ ማበጀት ይችላሉ።", "Gosa gurguddoo akka Nyaata, Geejjiba, Kiraa ykn Kaardii daangessuu dandeessa."),
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           } else {
             uiState.categoryBudgets.forEachIndexed { idx, progress ->
-              val catName = categoriesById[progress.categoryId]?.name ?: "Category"
+              val catName = categoriesById[progress.categoryId]?.name ?: AppStrings.category(lang)
+              val catRolloverSuffix =
+                when {
+                  progress.rolloverSantim > 0L -> AppStrings.tr(lang, " · +${MoneyMath.formatEtb(progress.rolloverSantim)} rolled over", " · +${MoneyMath.formatEtb(progress.rolloverSantim)} ተሸጋግሯል", " · +${MoneyMath.formatEtb(progress.rolloverSantim)} darbe")
+                  progress.rolloverEnabled -> AppStrings.tr(lang, " · Rollover on", " · ማሸጋገር በርቷል", " · Dabarsi banameera")
+                  else -> ""
+                }
               val statusNote =
                 when (progress.threshold) {
-                  BudgetThreshold.EXCEEDED_100 -> "Over budget (${progress.percentWhole}%)"
-                  BudgetThreshold.WARNING_80 -> "80%+ warning · ${MoneyMath.formatEtb(progress.remainingSantim)} left"
-                  BudgetThreshold.NORMAL -> "${MoneyMath.formatEtb(progress.remainingSantim)} left"
+                  BudgetThreshold.EXCEEDED_100 -> AppStrings.tr(lang, "Over budget (${progress.percentWhole}%)$catRolloverSuffix", "ከበጀት አልፏል (${progress.percentWhole}%)$catRolloverSuffix", "Baajata darbe (${progress.percentWhole}%)$catRolloverSuffix")
+                  BudgetThreshold.WARNING_80 -> AppStrings.tr(lang, "80%+ warning · ${MoneyMath.formatEtb(progress.remainingSantim)} left$catRolloverSuffix", "80%+ ማስጠንቀቂያ · ${MoneyMath.formatEtb(progress.remainingSantim)} ቀርቷል$catRolloverSuffix", "80%+ akeekkachiisa · ${MoneyMath.formatEtb(progress.remainingSantim)} hafe$catRolloverSuffix")
+                  BudgetThreshold.NORMAL -> AppStrings.tr(lang, "${MoneyMath.formatEtb(progress.remainingSantim)} left$catRolloverSuffix", "${MoneyMath.formatEtb(progress.remainingSantim)} ቀርቷል$catRolloverSuffix", "${MoneyMath.formatEtb(progress.remainingSantim)} hafe$catRolloverSuffix")
                 }
               Column(
                 modifier =
@@ -328,19 +432,19 @@ fun BudgetScreen(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
       ) {
         Column(modifier = Modifier.padding(18.dp)) {
-          Text("Spending by Category", style = MaterialTheme.typography.titleLarge)
+          Text(AppStrings.tr(lang, "Spending by Category", "ወጪ በምድብ", "Baasii Gosaatiin"), style = MaterialTheme.typography.titleLarge)
           Spacer(Modifier.height(14.dp))
           if (slices.isEmpty()) {
             EmptyStateView(
               icon = Icons.Rounded.PieChart,
-              title = "No spending this period",
-              description = "Record expenses or fees to see the category breakdown chart.",
+              title = AppStrings.tr(lang, "No spending this period", "በዚህ ጊዜ ምንም ወጪ የለም", "Yeroo kana baasiin hin jiru"),
+              description = AppStrings.tr(lang, "Record expenses or fees to see the category breakdown chart.", "የምድብ ዝርዝር ቻርቱን ለማየት ወጪዎችን ወይም ክፍያዎችን ይመዝግቡ።", "Chaartii gosaatiin ilaaluuf baasii ykn kaffaltii galmeessi."),
             )
           } else {
             CategoryDonutChart(
               slices = slices,
               totalSantim = uiState.currentPeriodSummary.spending,
-              centerLabel = "Spent",
+              centerLabel = AppStrings.spent(lang),
             )
           }
         }
@@ -354,10 +458,10 @@ fun BudgetScreen(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
       ) {
         Column(modifier = Modifier.padding(18.dp)) {
-          Text("Income by Category", style = MaterialTheme.typography.titleLarge)
+          Text(AppStrings.tr(lang, "Income by Category", "ገቢ በምድብ", "Galii Gosaatiin"), style = MaterialTheme.typography.titleLarge)
           Spacer(Modifier.height(4.dp))
           Text(
-            text = "Transfers, borrowed funds, repayments, and Equb payouts are excluded.",
+            text = AppStrings.tr(lang, "Transfers, borrowed funds, repayments, and Equb payouts are excluded.", "ማስተላለፎች፣ የተበደሩ ገንዘቦች፣ ክፍያዎች እና የእቁብ ክፍያዎች አልተካተቱም።", "Dabarsi, liqiin, deebiin liqii fi kaffaltiin iqqubii hin dabalatamne."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -365,14 +469,14 @@ fun BudgetScreen(
           if (incomeSlices.isEmpty()) {
             EmptyStateView(
               icon = Icons.Rounded.PieChart,
-              title = "No income this period",
-              description = "Record income entries to see your income breakdown by category.",
+              title = AppStrings.tr(lang, "No income this period", "በዚህ ጊዜ ምንም ገቢ የለም", "Yeroo kana galiin hin jiru"),
+              description = AppStrings.tr(lang, "Record income entries to see your income breakdown by category.", "የገቢ ዝርዝርዎን በምድብ ለማየት የገቢ መዝገቦችን ያስገቡ።", "Galii gosaatiin ilaaluuf galii galmeessi."),
             )
           } else {
             CategoryDonutChart(
               slices = incomeSlices,
               totalSantim = uiState.currentPeriodSummary.income,
-              centerLabel = "Income",
+              centerLabel = AppStrings.income(lang),
             )
           }
         }
@@ -386,10 +490,10 @@ fun BudgetScreen(
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
       ) {
         Column(modifier = Modifier.padding(18.dp)) {
-          Text("Last 6 Months: Income vs Expense", style = MaterialTheme.typography.titleLarge)
+          Text(AppStrings.tr(lang, "Last 6 Months: Income vs Expense", "ያለፉት 6 ወራት: ገቢ እና ወጪ", "Ji'oota 6 Darban: Galii fi Baasii"), style = MaterialTheme.typography.titleLarge)
           Spacer(Modifier.height(4.dp))
           Text(
-            text = "Transfers, loans, repayments, and Equb payouts are excluded.",
+            text = AppStrings.tr(lang, "Transfers, loans, repayments, and Equb payouts are excluded.", "ማስተላለፎች፣ ብድሮች፣ ክፍያዎች እና የእቁብ ክፍያዎች አልተካተቱም።", "Dabarsi, liqiin, deebiin liqii fi kaffaltiin iqqubii hin dabalatamne."),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
           )
@@ -436,18 +540,19 @@ private fun StartDayDialog(
   onSave: (Int) -> Unit,
   onDismiss: () -> Unit,
 ) {
+  val lang = com.example.ui.util.LocalAppLanguage.current
   var sliderValue by remember { mutableFloatStateOf(currentDay.toFloat()) }
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Budget Month Start Day") },
+    title = { Text(AppStrings.tr(lang, "Budget Month Start Day", "የበጀት ወር መጀመሪያ ቀን", "Guyyaa Jalqaba Baajata Ji'aa")) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Text(
-          text = "Start on day ${sliderValue.roundToInt()}",
+          text = AppStrings.tr(lang, "Start on day ${sliderValue.roundToInt()}", "በቀን ${sliderValue.roundToInt()} ጀምር", "Guyyaa ${sliderValue.roundToInt()} irratti jalqabi"),
           style = MaterialTheme.typography.titleMedium,
         )
         Text(
-          text = "Day 1 is the default. For payday start days 29–31, shorter months automatically clamp to their last day.",
+          text = AppStrings.tr(lang, "Day 1 is the default. For payday start days 29–31, shorter months automatically clamp to their last day.", "ነባሪው ቀን 1 ነው። ከ29–31 ለሚጀምሩ ወራት አጭር ወራት ወደ መጨረሻ ቀናቸው በራስ ሰር ይስተካከላሉ።", "Guyyaan 1 durtoodha. Ji'oota gaggabaabootti guyyaa 29–31 gara guyyaa xumuraatti ofumaan sirrata."),
           style = MaterialTheme.typography.bodySmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -460,10 +565,10 @@ private fun StartDayDialog(
       }
     },
     confirmButton = {
-      Button(onClick = { onSave(sliderValue.roundToInt()) }) { Text("Save") }
+      Button(onClick = { onSave(sliderValue.roundToInt()) }) { Text(AppStrings.save(lang)) }
     },
     dismissButton = {
-      TextButton(onClick = onDismiss) { Text("Cancel") }
+      TextButton(onClick = onDismiss) { Text(AppStrings.cancel(lang)) }
     },
   )
 }
@@ -475,12 +580,13 @@ private fun BudgetLimitDialog(
   existing: BudgetProgress?,
   expenseCategories: List<CategoryEntity>,
   existingCategoryIds: Set<Long>,
-  onSave: suspend (categoryId: Long?, limitSantim: Long) -> LedgerResult<Long>,
+  onSave: suspend (categoryId: Long?, limitSantim: Long, rolloverEnabled: Boolean) -> LedgerResult<Long>,
   onCreateCategory: suspend (name: String, colorHex: Long) -> LedgerResult<Long>,
   onDelete: (categoryId: Long?) -> Unit,
   onDismiss: () -> Unit,
 ) {
   val scope = rememberCoroutineScope()
+  val lang = com.example.ui.util.LocalAppLanguage.current
   val selectableCategories =
     remember(expenseCategories, existingCategoryIds, existing) {
       if (existing != null) expenseCategories
@@ -503,8 +609,9 @@ private fun BudgetLimitDialog(
   var isCreatingCat by remember { mutableStateOf(false) }
 
   var limitText by remember {
-    mutableStateOf(existing?.let { MoneyMath.santimToInputString(it.limitSantim) }.orEmpty())
+    mutableStateOf(existing?.let { MoneyMath.santimToInputString(it.baseLimitSantim) }.orEmpty())
   }
+  var rolloverEnabled by remember { mutableStateOf(existing?.rolloverEnabled ?: false) }
   var errorText by remember { mutableStateOf<String?>(null) }
 
   AlertDialog(
@@ -512,9 +619,9 @@ private fun BudgetLimitDialog(
     title = {
       Text(
         when {
-          isOverall -> "Overall Monthly Budget"
-          existing == null -> "Add Category Budget"
-          else -> "Edit ${expenseCategories.firstOrNull { it.id == existing.categoryId }?.name ?: "Category"} Budget"
+          isOverall -> AppStrings.tr(lang, "Overall Monthly Budget", "አጠቃላይ ወርሃዊ በጀት", "Baajata Ji'aa Waliigalaa")
+          existing == null -> AppStrings.tr(lang, "Add Category Budget", "የምድብ በጀት ጨምር", "Baajata Gosa Dabali")
+          else -> AppStrings.tr(lang, "Edit ${expenseCategories.firstOrNull { it.id == existing.categoryId }?.name ?: "Category"} Budget", "የ${expenseCategories.firstOrNull { it.id == existing.categoryId }?.name ?: "ምድብ"} በጀት አርትዕ", "Baajata ${expenseCategories.firstOrNull { it.id == existing.categoryId }?.name ?: "Gosa"} Gulaali")
         }
       )
     },
@@ -525,20 +632,20 @@ private fun BudgetLimitDialog(
       ) {
         if (!isOverall && existing == null) {
           if (selectableCategories.isEmpty() && selectedCatId == null && !showCreateCategory) {
-            Text("All active expense categories already have budgets.")
+            Text(AppStrings.tr(lang, "All active expense categories already have budgets.", "ሁሉም ንቁ የወጪ ምድቦች በጀት አላቸው።", "Gosti baasii hundi baajata qabu."))
           } else if ((selectableCategories.isNotEmpty() || selectedCatId != null) && !showCreateCategory) {
             var expanded by remember { mutableStateOf(false) }
             val currentName =
               selectableCategories.firstOrNull { it.id == selectedCatId }?.name
                 ?: expenseCategories.firstOrNull { it.id == selectedCatId }?.name
                 ?: customCreatedName
-                ?: "Select category"
+                ?: AppStrings.tr(lang, "Select category", "ምድብ ይምረጡ", "Gosa filadhu")
             ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
               OutlinedTextField(
                 value = currentName,
                 onValueChange = {},
                 readOnly = true,
-                label = { Text("Category") },
+                label = { Text(AppStrings.category(lang)) },
                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
                 modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
               )
@@ -560,7 +667,7 @@ private fun BudgetLimitDialog(
                     Row(verticalAlignment = Alignment.CenterVertically) {
                       Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                       Spacer(Modifier.width(6.dp))
-                      Text("Create new category")
+                      Text(AppStrings.tr(lang, "Create new category", "አዲስ ምድብ ፍጠር", "Gosa haaraa uumi"))
                     }
                   },
                   onClick = {
@@ -580,14 +687,17 @@ private fun BudgetLimitDialog(
               modifier = Modifier.fillMaxWidth().testTag("budget_new_category_card"),
             ) {
               Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text("New Expense Category", style = MaterialTheme.typography.titleSmall)
+                Text(
+                  AppStrings.tr(lang, "New Expense Category", "አዲስ የወጪ ምድብ", "Gosa Baasii Haaraa"),
+                  style = MaterialTheme.typography.titleSmall,
+                )
                 OutlinedTextField(
                   value = newCatName,
                   onValueChange = {
                     newCatName = it
                     newCatError = null
                   },
-                  label = { Text("Category Name") },
+                  label = { Text(AppStrings.tr(lang, "Category Name", "የምድብ ስም", "Maqaa Gosa")) },
                   singleLine = true,
                   isError = newCatError != null,
                   supportingText = newCatError?.let { msg -> { Text(msg) } },
@@ -623,13 +733,13 @@ private fun BudgetLimitDialog(
                       onClick = { showCreateCategory = false },
                       modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                      Text("Cancel")
+                      Text(AppStrings.cancel(lang))
                     }
                   }
                   Button(
                     onClick = {
                       if (newCatName.isBlank()) {
-                        newCatError = "Enter a category name."
+                        newCatError = AppStrings.tr(lang, "Enter a category name.", "የምድብ ስም ያስገቡ።", "Maqaa gosa galchi.")
                         return@Button
                       }
                       isCreatingCat = true
@@ -653,7 +763,10 @@ private fun BudgetLimitDialog(
                     enabled = !isCreatingCat,
                     modifier = Modifier.heightIn(min = 48.dp).testTag("budget_save_new_category_button"),
                   ) {
-                    Text(if (isCreatingCat) "Creating..." else "Add Category")
+                    Text(
+                      if (isCreatingCat) AppStrings.tr(lang, "Creating...", "በመፍጠር ላይ...", "Uumamaa jira...")
+                      else AppStrings.tr(lang, "Add Category", "ምድብ ጨምር", "Gosa Dabali")
+                    )
                   }
                 }
               }
@@ -668,7 +781,7 @@ private fun BudgetLimitDialog(
             ) {
               Icon(Icons.Rounded.Add, contentDescription = null, modifier = Modifier.size(18.dp))
               Spacer(Modifier.width(4.dp))
-              Text("Create new category")
+              Text(AppStrings.tr(lang, "Create new category", "አዲስ ምድብ ፍጠር", "Gosa haaraa uumi"))
             }
           }
         }
@@ -678,14 +791,43 @@ private fun BudgetLimitDialog(
             limitText = it
             errorText = null
           },
-          label = "Monthly Limit",
+          label = AppStrings.tr(lang, "Monthly Limit", "ወርሃዊ ገደብ", "Daangaa Ji'aa"),
           isError = errorText != null,
           supportingText = errorText,
           testTag = "budget_limit_input",
         )
+        Row(
+          modifier =
+            Modifier
+              .fillMaxWidth()
+              .heightIn(min = 48.dp)
+              .clickable { rolloverEnabled = !rolloverEnabled }
+              .padding(vertical = 4.dp),
+          horizontalArrangement = Arrangement.SpaceBetween,
+          verticalAlignment = Alignment.CenterVertically,
+        ) {
+          Column(modifier = Modifier.weight(1f).padding(end = 12.dp)) {
+            Text(AppStrings.tr(lang, "Carry unused budget to next month", "ያልተጠቀሙትን በጀት ወደ ሚቀጥለው ወር አሸጋግር", "Baajata hin itti fayyadamin gara ji'a itti aanutti dabarsi"), style = MaterialTheme.typography.bodyMedium)
+            Text(
+              text = AppStrings.tr(lang, "Unspent amount rolls over automatically each period.", "ያልወጣው መጠን በየጊዜው በራስ ሰር ይሸጋገራል።", "Kan hin bahin yeroo hunda ofumaan darba."),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+          }
+          Switch(
+            checked = rolloverEnabled,
+            onCheckedChange = { rolloverEnabled = it },
+            modifier = Modifier.testTag("budget_rollover_switch"),
+          )
+        }
         Surface(shape = RoundedCornerShape(10.dp), color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.6f)) {
           Text(
-            text = "Highlights when nearing or over your limit.",
+            text =
+              if (existing != null && existing.rolloverSantim > 0L) {
+                AppStrings.tr(lang, "Includes +${MoneyMath.formatEtb(existing.rolloverSantim)} rolled over from last period.", "ካለፈው ጊዜ የተሸጋገረ +${MoneyMath.formatEtb(existing.rolloverSantim)} ያካትታል።", "Kan yeroo darbe irraa darbe +${MoneyMath.formatEtb(existing.rolloverSantim)} dabalata.")
+              } else {
+                AppStrings.tr(lang, "Highlights when nearing or over your limit.", "ወደ ገደብዎ ሲቃረቡ ወይም ሲያልፉ ያሳያል።", "Daangaa yeroo dhiyaattu ykn dabartu agarsiisa.")
+              },
             style = MaterialTheme.typography.bodySmall,
             modifier = Modifier.padding(10.dp),
           )
@@ -697,11 +839,11 @@ private fun BudgetLimitDialog(
         onClick = {
           val santim = MoneyMath.parseEtbToSantim(limitText)
           when {
-            !isOverall && selectedCatId == null -> errorText = "Select or create a category first."
-            santim == null || santim <= 0L -> errorText = "Enter a valid limit greater than 0."
+            !isOverall && selectedCatId == null -> errorText = AppStrings.tr(lang, "Select or create a category first.", "መጀመሪያ ምድብ ይምረጡ ወይም ይፍጠሩ።", "Dura gosa filadhu ykn uumi.")
+            santim == null || santim <= 0L -> errorText = AppStrings.tr(lang, "Enter a valid limit greater than 0.", "ከ0 የሚበልጥ ትክክለኛ ገደብ ያስገቡ።", "Daangaa sirrii 0 ol galchi.")
             else -> {
               scope.launch {
-                val res = onSave(if (isOverall) null else selectedCatId, santim)
+                val res = onSave(if (isOverall) null else selectedCatId, santim, rolloverEnabled)
                 if (res is LedgerResult.Success) onDismiss()
                 else if (res is LedgerResult.Error) errorText = res.message
               }
@@ -710,7 +852,7 @@ private fun BudgetLimitDialog(
         },
         modifier = Modifier.testTag("budget_save_button"),
       ) {
-        Text("Save")
+        Text(AppStrings.save(lang))
       }
     },
     dismissButton = {
@@ -720,10 +862,10 @@ private fun BudgetLimitDialog(
             onClick = { onDelete(if (isOverall) null else existing.categoryId) },
             colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
           ) {
-            Text("Remove")
+            Text(AppStrings.remove(lang))
           }
         }
-        TextButton(onClick = onDismiss) { Text("Cancel") }
+        TextButton(onClick = onDismiss) { Text(AppStrings.cancel(lang)) }
       }
     },
   )

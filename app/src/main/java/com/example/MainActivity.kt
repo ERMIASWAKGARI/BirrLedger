@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
@@ -28,6 +29,9 @@ import com.example.platform.security.BiometricAuthHelper
 import com.example.ui.components.LockScreen
 import com.example.ui.navigation.BirrLedgerAppShell
 import com.example.ui.theme.BirrLedgerTheme
+import com.example.ui.util.AppStrings
+import com.example.ui.util.DateFormatHelper
+import com.example.ui.util.LocalAppLanguage
 import com.example.ui.viewmodel.LedgerViewModel
 
 class MainActivity : FragmentActivity() {
@@ -103,8 +107,8 @@ class MainActivity : FragmentActivity() {
             lockError = null
             BiometricAuthHelper.promptAuthenticate(
               activity = this@MainActivity,
-              title = getString(R.string.lock_title),
-              subtitle = getString(R.string.lock_subtitle),
+              title = AppStrings.lockTitle(uiState.settings.appLanguage),
+              subtitle = AppStrings.lockSubtitle(uiState.settings.appLanguage),
               onSuccess = {
                 lockError = null
                 viewModel.lockManager.unlock()
@@ -124,28 +128,31 @@ class MainActivity : FragmentActivity() {
         }
       }
 
-      BirrLedgerTheme(darkTheme = darkTheme) {
-        Box(modifier = Modifier.fillMaxSize()) {
-          when {
-            !uiState.isLoaded -> {
-              // Avoid flashing balances or transactions before app-lock preference finishes loading.
-              Surface(
-                modifier = Modifier.fillMaxSize(),
-                color = MaterialTheme.colorScheme.background,
-              ) {}
-            }
-            isLocked && uiState.settings.appLockEnabled -> {
-              LockScreen(
-                errorMessage = lockError,
-                onUnlockClick = { triggerUnlock() },
-              )
-            }
-            else -> {
-              BirrLedgerAppShell(
-                viewModel = viewModel,
-                openInboxSignal = inboxSignal,
-                openTargetSignal = targetSignal,
-              )
+      DateFormatHelper.configure(uiState.settings.calendarMode, uiState.settings.appLanguage)
+      CompositionLocalProvider(LocalAppLanguage provides uiState.settings.appLanguage) {
+        BirrLedgerTheme(darkTheme = darkTheme) {
+          Box(modifier = Modifier.fillMaxSize()) {
+            when {
+              !uiState.isLoaded -> {
+                // Avoid flashing balances or transactions before app-lock preference finishes loading.
+                Surface(
+                  modifier = Modifier.fillMaxSize(),
+                  color = MaterialTheme.colorScheme.background,
+                ) {}
+              }
+              isLocked && uiState.settings.appLockEnabled -> {
+                LockScreen(
+                  errorMessage = lockError,
+                  onUnlockClick = { triggerUnlock() },
+                )
+              }
+              else -> {
+                BirrLedgerAppShell(
+                  viewModel = viewModel,
+                  openInboxSignal = inboxSignal,
+                  openTargetSignal = targetSignal,
+                )
+              }
             }
           }
         }

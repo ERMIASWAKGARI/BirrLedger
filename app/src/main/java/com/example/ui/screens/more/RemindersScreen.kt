@@ -58,6 +58,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.platform.notifications.NotificationHelper
+import com.example.ui.util.AppStrings
+import com.example.ui.util.LocalAppLanguage
 import com.example.ui.viewmodel.LedgerUiState
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -74,6 +76,7 @@ fun RemindersScreen(
   onSendTestNotification: () -> Unit,
 ) {
   BackHandler(onBack = onBack)
+  val lang = LocalAppLanguage.current
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
   var canNotify by remember { mutableStateOf(NotificationHelper.canPostNotifications(context)) }
@@ -97,7 +100,11 @@ fun RemindersScreen(
 
   val settings = uiState.settings
   val hourOptions = remember { listOf(19, 20, 21, 22) }
-  val leadOptions = remember { listOf(0 to "Same day", 1 to "1 day before", 3 to "3 days before") }
+  val leadOptions = listOf(
+    0 to AppStrings.tr(lang, "Same day", "በዚያው ቀን", "Guyyaa sana"),
+    1 to AppStrings.tr(lang, "1 day before", "1 ቀን በፊት", "Guyyaa 1 dura"),
+    3 to AppStrings.tr(lang, "3 days before", "3 ቀን በፊት", "Guyyaa 3 dura"),
+  )
 
   fun requestNotifyIfNeeded(afterGrant: () -> Unit) {
     if (canNotify || Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
@@ -111,10 +118,10 @@ fun RemindersScreen(
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text("Reminders") },
+        title = { Text(AppStrings.tr(lang, "Reminders", "ማስታወሻዎች", "Yaadachiisa")) },
         navigationIcon = {
           IconButton(onClick = onBack, modifier = Modifier.testTag("reminders_back_button")) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = AppStrings.back(lang))
           }
         },
       )
@@ -149,17 +156,30 @@ fun RemindersScreen(
               Spacer(Modifier.width(10.dp))
               Column(modifier = Modifier.weight(1f)) {
                 Text(
-                  text = if (canNotify) "Notifications enabled" else "Notification permission needed",
+                  text =
+                    if (canNotify) AppStrings.tr(lang, "Notifications enabled", "ማሳወቂያዎች በርተዋል", "Beeksisni banaadha")
+                    else AppStrings.tr(lang, "Notification permission needed", "የማሳወቂያ ፈቃድ ያስፈልጋል", "Hayyamni beeksisaa barbaachisa"),
                   style = MaterialTheme.typography.titleMedium,
                   color = contentColor,
                 )
                 Text(
                   text =
-                    if (canNotify) "You'll receive scheduled reminders."
-                    else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-                      "Android 13+ requires permission to display daily, bill, debt, and budget reminders."
+                    if (canNotify) {
+                      AppStrings.tr(lang, "You'll receive scheduled reminders.", "የተመደቡ ማስታወሻዎችን ይደርስዎታል።", "Yaadachiisa sagantaa qabu ni argatta.")
+                    } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                      AppStrings.tr(
+                        lang,
+                        "Android 13+ requires permission to display daily, bill, debt, and budget reminders.",
+                        "Android 13+ የዕለት፣ የሂሳብ፣ የብድር እና የበጀት ማስታወሻዎችን ለማሳየት ፈቃድ ይፈልጋል።",
+                        "Android 13+ yaadachiisa guyyaa, kaffaltii, liqii fi baajataa agarsiisuuf hayyama barbaada.",
+                      )
                     } else {
-                      "Notifications are currently disabled for BirrLedger in system settings."
+                      AppStrings.tr(
+                        lang,
+                        "Notifications are currently disabled for BirrLedger in system settings.",
+                        "ማሳወቂያዎች በስርዓት ቅንብሮች ውስጥ ለ BirrLedger ጠፍተዋል።",
+                        "Beeksisni BirrLedger qindaa'ina sirnaa keessatti cufameera.",
+                      )
                     },
                   style = MaterialTheme.typography.bodySmall,
                   color = contentColor.copy(alpha = 0.9f),
@@ -174,7 +194,7 @@ fun RemindersScreen(
                     onClick = { notificationPermissionLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
                     modifier = Modifier.heightIn(min = 48.dp).testTag("reminders_allow_notifications_button"),
                   ) {
-                    Text("Allow Notifications")
+                    Text(AppStrings.tr(lang, "Allow Notifications", "ማሳወቂያዎችን ፍቀድ", "Beeksisa Hayyami"))
                   }
                 }
                 OutlinedButton(
@@ -191,7 +211,7 @@ fun RemindersScreen(
                   },
                   modifier = Modifier.heightIn(min = 48.dp).testTag("reminders_open_settings_button"),
                 ) {
-                  Text("Open Settings")
+                  Text(AppStrings.tr(lang, "Open Settings", "ቅንብሮችን ክፈት", "Qindaa'ina Bani"))
                 }
               }
             }
@@ -207,8 +227,13 @@ fun RemindersScreen(
         ) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             ToggleRow(
-              title = "Daily Cash Entry",
-              subtitle = "Remind me at ${formatHour(settings.dailyReminderHour, settings.dailyReminderMinute)} to log cash spending",
+              title = AppStrings.tr(lang, "Daily Cash Entry", "ዕለታዊ ጥሬ ገንዘብ መዝገብ", "Galmee Maallaqa Guyyaa"),
+              subtitle = AppStrings.tr(
+                lang,
+                "Remind me at ${formatHour(settings.dailyReminderHour, settings.dailyReminderMinute)} to log cash spending",
+                "የጥሬ ገንዘብ ወጪን ለመመዝገብ በ${formatHour(settings.dailyReminderHour, settings.dailyReminderMinute)} አስታውሰኝ",
+                "Baasii maallaqaa galmeessuuf ${formatHour(settings.dailyReminderHour, settings.dailyReminderMinute)} irratti na yaadachiisi",
+              ),
               checked = settings.dailyCashReminderEnabled,
               testTag = "reminder_daily_cash_switch",
               onCheckedChange = { enabled ->
@@ -219,7 +244,11 @@ fun RemindersScreen(
             if (settings.dailyCashReminderEnabled) {
               Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 Icon(Icons.Rounded.Schedule, contentDescription = null, tint = MaterialTheme.colorScheme.onSurfaceVariant)
-                Text("Time:", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                Text(
+                  AppStrings.tr(lang, "Time:", "ሰዓት:", "Sa'aatii:"),
+                  style = MaterialTheme.typography.bodySmall,
+                  color = MaterialTheme.colorScheme.onSurfaceVariant,
+                )
               }
               Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
@@ -247,8 +276,8 @@ fun RemindersScreen(
         ) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
             ToggleRow(
-              title = "Bills & Equb Due Dates",
-              subtitle = "Checked every morning at 9:00 AM",
+              title = AppStrings.tr(lang, "Bills & Equb Due Dates", "የሂሳብ እና እቁብ መክፈያ ቀናት", "Guyyaa Kaffaltii fi Iqqubii"),
+              subtitle = AppStrings.tr(lang, "Checked every morning at 9:00 AM", "በየጠዋቱ 3:00 (9:00 AM) ይፈተሻል", "Ganama hunda sa'aatii 9:00 AM ilaalama"),
               checked = settings.billsEqubRemindersEnabled,
               testTag = "reminder_bills_equb_switch",
               onCheckedChange = { enabled ->
@@ -258,8 +287,8 @@ fun RemindersScreen(
             )
             HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
             ToggleRow(
-              title = "Debt Due Dates",
-              subtitle = "Open money lent or borrowed with a due date",
+              title = AppStrings.tr(lang, "Debt Due Dates", "የብድር መክፈያ ቀናት", "Guyyaa Kaffaltii Liqii"),
+              subtitle = AppStrings.tr(lang, "Open money lent or borrowed with a due date", "የመክፈያ ቀን ያላቸው ክፍት ብድሮች", "Liqii banaa guyyaa kaffaltii qaban"),
               checked = settings.debtRemindersEnabled,
               testTag = "reminder_debts_switch",
               onCheckedChange = { enabled ->
@@ -269,7 +298,7 @@ fun RemindersScreen(
             )
             if (settings.billsEqubRemindersEnabled || settings.debtRemindersEnabled) {
               HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
-              Text("Notify me:", style = MaterialTheme.typography.labelLarge)
+              Text(AppStrings.tr(lang, "Notify me:", "አሳውቀኝ:", "Na beeksisi:"), style = MaterialTheme.typography.labelLarge)
               Row(
                 modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
@@ -296,8 +325,8 @@ fun RemindersScreen(
         ) {
           Column(modifier = Modifier.padding(16.dp)) {
             ToggleRow(
-              title = "Budget Alerts",
-              subtitle = "Warn when spending nears or reaches a limit",
+              title = AppStrings.tr(lang, "Budget Alerts", "የበጀት ማንቂያዎች", "Akeekkachiisa Baajataa"),
+              subtitle = AppStrings.tr(lang, "Warn when spending nears or reaches a limit", "ወጪ ወደ ገደቡ ሲቃረብ ወይም ሲደርስ ያስጠነቅቃል", "Baasiin yeroo daangatti dhiyaatu ykn gahu akeekkachiisa"),
               checked = settings.budgetAlertsEnabled,
               testTag = "reminder_budget_switch",
               onCheckedChange = { enabled ->
@@ -321,7 +350,7 @@ fun RemindersScreen(
           },
           modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("reminders_test_button"),
         ) {
-          Text("Send Test Reminder")
+          Text(AppStrings.tr(lang, "Send Test Reminder", "የሙከራ ማስታወሻ ላክ", "Yaadachiisa Yaalii Ergi"))
         }
       }
     }

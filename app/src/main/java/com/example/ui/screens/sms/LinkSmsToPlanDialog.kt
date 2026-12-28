@@ -43,6 +43,8 @@ import com.example.domain.model.EqubPaymentKind
 import com.example.domain.model.SmsDirection
 import com.example.domain.money.MoneyMath
 import com.example.ui.components.MoneyField
+import com.example.ui.util.AppStrings
+import com.example.ui.util.LocalAppLanguage
 import com.example.ui.viewmodel.LedgerUiState
 import kotlinx.coroutines.launch
 
@@ -70,6 +72,7 @@ internal fun LinkSmsToPlanDialog(
   ) -> LedgerResult<Long>,
   onDismiss: () -> Unit,
 ) {
+  val lang = LocalAppLanguage.current
   val scope = rememberCoroutineScope()
   val accounts = uiState.activeAccounts.ifEmpty { uiState.accounts }
   val bills = uiState.activeBills
@@ -141,7 +144,7 @@ internal fun LinkSmsToPlanDialog(
 
   AlertDialog(
     onDismissRequest = { if (!saving) onDismiss() },
-    title = { Text("Link SMS to Plan") },
+    title = { Text(AppStrings.tr(lang, "Link SMS to Plan", "ኤስኤምኤስ ከዕቅድ ጋር አገናኝ", "SMS Karoora Waliin Walqabsiisi")) },
     text = {
       Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
@@ -153,7 +156,12 @@ internal fun LinkSmsToPlanDialog(
           modifier = Modifier.fillMaxWidth(),
         ) {
           Text(
-            text = "Creates 1 linked transaction from this SMS instead of a second entry.",
+            text = AppStrings.tr(
+              lang,
+              "Creates 1 linked transaction from this SMS instead of a second entry.",
+              "ሁለተኛ ምዝገባ ከመፍጠር ይልቅ ከዚህ ኤስኤምኤስ 1 የተገናኘ ግብይት ይፈጥራል።",
+              "Galmee lammaffaa uumuu mannaa SMS kana irraa daldala 1 walqabate uuma.",
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.padding(10.dp),
@@ -166,13 +174,19 @@ internal fun LinkSmsToPlanDialog(
           horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
           availableTabs.forEach { tab ->
+            val label = when (tab) {
+              PlanLinkTab.BILL -> AppStrings.tr(lang, "Bill", "ሂሳብ", "Kaffaltii")
+              PlanLinkTab.GOAL -> AppStrings.tr(lang, "Goal", "ግብ", "Galma")
+              PlanLinkTab.EQUB -> AppStrings.tr(lang, "Equb", "እቁብ", "Iqqubii")
+              PlanLinkTab.DEBT -> AppStrings.tr(lang, "Debt", "ብድር", "Liqii")
+            }
             FilterChip(
               selected = selectedTab == tab,
               onClick = {
                 selectedTab = tab
                 errorText = null
               },
-              label = { Text(tab.label) },
+              label = { Text(label) },
               modifier = Modifier.heightIn(min = 48.dp).testTag("link_plan_tab_${tab.name.lowercase()}"),
             )
           }
@@ -181,7 +195,7 @@ internal fun LinkSmsToPlanDialog(
         when (selectedTab) {
           PlanLinkTab.BILL -> {
             SimpleOptionDropdown(
-              label = "Bill",
+              label = AppStrings.tr(lang, "Bill", "ሂሳብ", "Kaffaltii"),
               options = bills,
               selected = bills.firstOrNull { it.id == selectedBillId },
               optionLabel = { "${it.name} · ${MoneyMath.formatEtb(it.amount, includeCurrency = false)}" },
@@ -190,21 +204,26 @@ internal fun LinkSmsToPlanDialog(
           }
           PlanLinkTab.GOAL -> {
             SimpleOptionDropdown(
-              label = "Savings Goal",
+              label = AppStrings.tr(lang, "Savings Goal", "የቁጠባ ግብ", "Galma Qusannaa"),
               options = goals,
               selected = goals.firstOrNull { it.id == selectedGoalId },
               optionLabel = { it.name },
               onSelect = { selectedGoalId = it.id },
             )
             Text(
-              text = "Deducted from the selected account as a transfer without counting as spending or income.",
+              text = AppStrings.tr(
+                lang,
+                "Deducted from the selected account as a transfer without counting as spending or income.",
+                "እንደ ወጪ ወይም ገቢ ሳይቆጠር ከተመረጠው ሂሳብ እንደ ዝውውር ይቀነሳል።",
+                "Akka baasii ykn galiitti osoo hin lakkaa'amin herrega filatame irraa akka dabarsaatti hir'ifama.",
+              ),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
           }
           PlanLinkTab.EQUB -> {
             SimpleOptionDropdown(
-              label = "Equb Circle",
+              label = AppStrings.tr(lang, "Equb Circle", "የእቁብ ክብ", "Garee Iqqubii"),
               options = equbs,
               selected = selectedEqub,
               optionLabel = { it.name },
@@ -214,30 +233,35 @@ internal fun LinkSmsToPlanDialog(
               FilterChip(
                 selected = equbKind == EqubPaymentKind.CONTRIBUTION,
                 onClick = { equbKind = EqubPaymentKind.CONTRIBUTION },
-                label = { Text("Contribution") },
+                label = { Text(AppStrings.tr(lang, "Contribution", "አስተዋጽኦ", "Gumaacha")) },
                 modifier = Modifier.heightIn(min = 48.dp),
               )
               FilterChip(
                 selected = equbKind == EqubPaymentKind.PAYOUT,
                 onClick = { equbKind = EqubPaymentKind.PAYOUT },
-                label = { Text("Payout") },
+                label = { Text(AppStrings.tr(lang, "Payout", "እጣ", "Kaffaltii")) },
                 modifier = Modifier.heightIn(min = 48.dp),
               )
             }
             if (unpaidEqubRounds.isEmpty()) {
               Text(
-                text = "All ${equbKind.name.lowercase()} rounds are already recorded for this Equb.",
+                text = AppStrings.tr(
+                  lang,
+                  "All ${equbKind.name.lowercase()} rounds are already recorded for this Equb.",
+                  "የዚህ እቁብ ሁሉም ዙሮች ቀደም ብለው ተመዝግበዋል።",
+                  "Marsaan iqqubii kanaa hundi duraan galmaa'aniiru.",
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
               )
             } else {
               SimpleOptionDropdown(
-                label = "Round",
+                label = AppStrings.tr(lang, "Round", "ዙር", "Marsaa"),
                 options = unpaidEqubRounds,
                 selected = selectedRound.takeIf { it in unpaidEqubRounds } ?: unpaidEqubRounds.first(),
                 optionLabel = { r ->
-                  val suffix = if (selectedEqub?.myPayoutRound == r) " (My payout round)" else ""
-                  "Round $r$suffix"
+                  val suffix = if (selectedEqub?.myPayoutRound == r) AppStrings.tr(lang, " (My payout round)", " (የእኔ ዙር)", " (Marsaa koo)") else ""
+                  "${AppStrings.tr(lang, "Round", "ዙር", "Marsaa")} $r$suffix"
                 },
                 onSelect = { selectedRound = it },
               )
@@ -245,11 +269,13 @@ internal fun LinkSmsToPlanDialog(
           }
           PlanLinkTab.DEBT -> {
             SimpleOptionDropdown(
-              label = "Open Debt",
+              label = AppStrings.tr(lang, "Open Debt", "ክፍት ብድር", "Liqii Banaa"),
               options = openDebts,
               selected = openDebts.firstOrNull { it.id == selectedDebtId },
               optionLabel = { debt ->
-                val dirLabel = if (debt.direction == DebtDirection.LENT) "Lent to" else "Borrowed from"
+                val dirLabel =
+                  if (debt.direction == DebtDirection.LENT) AppStrings.tr(lang, "Lent to", "የተሰጠ ለ", "Kan liqeessameef")
+                  else AppStrings.tr(lang, "Borrowed from", "የተወሰደ ከ", "Kan liqeeffame irraa")
                 "$dirLabel ${debt.person}"
               },
               onSelect = { selectedDebtId = it.id },
@@ -258,7 +284,7 @@ internal fun LinkSmsToPlanDialog(
         }
 
         SimpleOptionDropdown<AccountEntity>(
-          label = "Account",
+          label = AppStrings.account(lang),
           options = accounts,
           selected = accounts.firstOrNull { it.id == selectedAccountId },
           optionLabel = { it.name },
@@ -271,7 +297,7 @@ internal fun LinkSmsToPlanDialog(
             amountText = it
             errorText = null
           },
-          label = "Amount",
+          label = AppStrings.amount(lang),
           testTag = "link_plan_amount_input",
         )
         MoneyField(
@@ -280,20 +306,20 @@ internal fun LinkSmsToPlanDialog(
             feeText = it
             errorText = null
           },
-          label = "Fee / Charge (optional)",
+          label = AppStrings.feeOptional(lang),
           testTag = "link_plan_fee_input",
         )
         OutlinedTextField(
           value = referenceText,
           onValueChange = { referenceText = it },
-          label = { Text("Reference (optional)") },
+          label = { Text(AppStrings.refOptional(lang)) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth(),
         )
         OutlinedTextField(
           value = noteText,
           onValueChange = { noteText = it },
-          label = { Text("Note (optional)") },
+          label = { Text(AppStrings.noteOptional(lang)) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth(),
         )
@@ -324,10 +350,10 @@ internal fun LinkSmsToPlanDialog(
             }
 
           when {
-            accId == null -> errorText = "Select an account."
-            link == null -> errorText = "Select a valid plan item to link."
-            amount == null || amount <= 0L -> errorText = "Enter a valid amount greater than 0."
-            fee == null || fee < 0L -> errorText = "Enter a valid fee or leave blank."
+            accId == null -> errorText = AppStrings.tr(lang, "Select an account.", "ሂሳብ ይምረጡ።", "Herrega filadhu.")
+            link == null -> errorText = AppStrings.tr(lang, "Select a valid plan item to link.", "ለማገናኘት ትክክለኛ የዕቅድ ንጥል ይምረጡ።", "Qabxii karooraa sirrii filadhu.")
+            amount == null || amount <= 0L -> errorText = AppStrings.tr(lang, "Enter a valid amount greater than 0.", "ከ0 የሚበልጥ ትክክለኛ መጠን ያስገቡ።", "Hanga sirrii 0 ol ta'e galchi.")
+            fee == null || fee < 0L -> errorText = AppStrings.tr(lang, "Enter a valid fee or leave blank.", "ትክክለኛ ክፍያ ያስገቡ ወይም ባዶ ይተዉ።", "Kaffaltii sirrii galchi ykn duwwaa dhiisi.")
             else -> {
               saving = true
               scope.launch {
@@ -353,7 +379,7 @@ internal fun LinkSmsToPlanDialog(
         },
         modifier = Modifier.heightIn(min = 48.dp).testTag("link_plan_confirm_button"),
       ) {
-        Text("Confirm & Link")
+        Text(AppStrings.tr(lang, "Confirm & Link", "አረጋግጥ እና አገናኝ", "Mirkaneessi & Walqabsiisi"))
       }
     },
     dismissButton = {
@@ -362,7 +388,7 @@ internal fun LinkSmsToPlanDialog(
         onClick = onDismiss,
         modifier = Modifier.heightIn(min = 48.dp),
       ) {
-        Text("Cancel")
+        Text(AppStrings.cancel(lang))
       }
     },
   )
@@ -377,13 +403,14 @@ private fun <T> SimpleOptionDropdown(
   optionLabel: (T) -> String,
   onSelect: (T) -> Unit,
 ) {
+  val lang = LocalAppLanguage.current
   var expanded by remember { mutableStateOf(false) }
   ExposedDropdownMenuBox(
     expanded = expanded,
     onExpandedChange = { if (options.isNotEmpty()) expanded = !expanded },
   ) {
     OutlinedTextField(
-      value = selected?.let(optionLabel) ?: "None available",
+      value = selected?.let(optionLabel) ?: AppStrings.tr(lang, "None available", "ምንም የለም", "Homtuu hin jiru"),
       onValueChange = {},
       readOnly = true,
       label = { Text(label) },

@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
 import androidx.compose.material.icons.rounded.Shield
@@ -46,10 +47,14 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import com.example.domain.model.AppLanguage
+import com.example.domain.model.CalendarMode
 import com.example.domain.model.ThemeMode
 import com.example.platform.security.AuthAvailability
 import com.example.platform.security.BiometricAuthHelper
 import com.example.ui.components.LedgerListRow
+import com.example.ui.util.AppStrings
+import com.example.ui.util.LocalAppLanguage
 import com.example.ui.viewmodel.LedgerUiState
 import kotlin.math.roundToInt
 
@@ -62,8 +67,11 @@ fun SecurityScreen(
   onLockNow: () -> Unit,
   onSetPaydayDay: (Int) -> Unit,
   onSetThemeMode: (ThemeMode) -> Unit,
+  onSetCalendarMode: (CalendarMode) -> Unit,
+  onSetAppLanguage: (AppLanguage) -> Unit,
 ) {
   BackHandler(onBack = onBack)
+  val lang = LocalAppLanguage.current
   val context = LocalContext.current
   var lockNotice by remember { mutableStateOf<String?>(null) }
   var paydaySlider by remember(uiState.settings.paydayStartDay) {
@@ -73,10 +81,10 @@ fun SecurityScreen(
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text("Security & Preferences") },
+        title = { Text(AppStrings.tr(lang, "Security & Preferences", "ደህንነት እና ምርጫዎች", "Nageenyaa fi Filannoo")) },
         navigationIcon = {
           IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = AppStrings.back(lang))
           }
         },
       )
@@ -103,9 +111,17 @@ fun SecurityScreen(
                 tint = MaterialTheme.colorScheme.primary,
               )
               Column(modifier = Modifier.weight(1f).padding(horizontal = 12.dp)) {
-                Text("Fingerprint or PIN Lock", style = MaterialTheme.typography.titleMedium)
                 Text(
-                  "Locks on launch and after 1 minute in the background.",
+                  AppStrings.tr(lang, "Fingerprint or PIN Lock", "የጣት አሻራ ወይም ፒን መቆለፊያ", "Cufaa Ashaaraa Qubaa ykn PIN"),
+                  style = MaterialTheme.typography.titleMedium,
+                )
+                Text(
+                  AppStrings.tr(
+                    lang,
+                    "Locks on launch and after 1 minute in the background.",
+                    "ሲከፈት እና ከ1 ደቂቃ ጀርባ በኋላ ይቆልፋል።",
+                    "Yeroo banamuu fi daqiiqaa 1 booda duuba irratti cufa.",
+                  ),
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -145,7 +161,7 @@ fun SecurityScreen(
                 onClick = onLockNow,
                 modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("lock_now_button"),
               ) {
-                Text("Lock App Now")
+                Text(AppStrings.tr(lang, "Lock App Now", "መተግበሪያውን አሁን ቆልፍ", "App Amma Cufi"))
               }
             }
           }
@@ -161,13 +177,23 @@ fun SecurityScreen(
             Row(verticalAlignment = Alignment.CenterVertically) {
               Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
               Text(
-                text = "Budget Month Start Day: ${paydaySlider.roundToInt()}",
+                text = AppStrings.tr(
+                  lang,
+                  "Budget Month Start Day: ${paydaySlider.roundToInt()}",
+                  "የበጀት ወር መጀመሪያ ቀን: ${paydaySlider.roundToInt()}",
+                  "Guyyaa Jalqabaa Ji'a Baajataa: ${paydaySlider.roundToInt()}",
+                ),
                 style = MaterialTheme.typography.titleMedium,
                 modifier = Modifier.padding(start = 10.dp),
               )
             }
             Text(
-              text = "Starts on day 1 by default, or pick your payday.",
+              text = AppStrings.tr(
+                lang,
+                "Starts on day 1 by default, or pick your payday.",
+                "በነባሪ በቀን 1 ይጀምራል፣ ወይም የደመወዝ ቀንዎን ይምረጡ።",
+                "Durtoon guyyaa 1 jalqaba, ykn guyyaa mindaa kee filadhu.",
+              ),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
               modifier = Modifier.padding(top = 4.dp),
@@ -182,7 +208,7 @@ fun SecurityScreen(
               onClick = { onSetPaydayDay(paydaySlider.roundToInt()) },
               modifier = Modifier.heightIn(min = 48.dp),
             ) {
-              Text("Save Start Day")
+              Text(AppStrings.tr(lang, "Save Start Day", "መጀመሪያ ቀን አስቀምጥ", "Guyyaa Jalqabaa Olkaa'i"))
             }
           }
         }
@@ -196,7 +222,11 @@ fun SecurityScreen(
           Column(modifier = Modifier.padding(16.dp)) {
             Row(verticalAlignment = Alignment.CenterVertically) {
               Icon(Icons.Rounded.Palette, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
-              Text("Theme", style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(start = 10.dp))
+              Text(
+                AppStrings.tr(lang, "Theme", "ገጽታ", "Bifa"),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 10.dp),
+              )
             }
             Spacer(Modifier.height(10.dp))
             SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
@@ -207,7 +237,69 @@ fun SecurityScreen(
                   shape = SegmentedButtonDefaults.itemShape(index = idx, count = ThemeMode.entries.size),
                   modifier = Modifier.heightIn(min = 48.dp),
                 ) {
-                  Text(mode.displayName)
+                  Text(AppStrings.themeMode(mode, lang), maxLines = 1)
+                }
+              }
+            }
+          }
+        }
+      }
+
+      item {
+        Card(
+          shape = RoundedCornerShape(20.dp),
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+          Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Icon(Icons.Rounded.CalendarMonth, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+              Text(
+                AppStrings.tr(lang, "Calendar", "የቀን መቁጠሪያ", "Kalaandarii"),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 10.dp),
+              )
+            }
+            Spacer(Modifier.height(10.dp))
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+              CalendarMode.entries.forEachIndexed { idx, mode ->
+                SegmentedButton(
+                  selected = uiState.settings.calendarMode == mode,
+                  onClick = { onSetCalendarMode(mode) },
+                  shape = SegmentedButtonDefaults.itemShape(index = idx, count = CalendarMode.entries.size),
+                  modifier = Modifier.heightIn(min = 48.dp).testTag("calendar_mode_${mode.name.lowercase()}"),
+                ) {
+                  Text(AppStrings.calendarMode(mode, lang), maxLines = 1)
+                }
+              }
+            }
+          }
+        }
+      }
+
+      item {
+        Card(
+          shape = RoundedCornerShape(20.dp),
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+          Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Icon(Icons.Rounded.Language, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
+              Text(
+                AppStrings.tr(lang, "Language", "ቋንቋ", "Afaan"),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 10.dp),
+              )
+            }
+            Spacer(Modifier.height(10.dp))
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+              AppLanguage.entries.forEachIndexed { idx, language ->
+                SegmentedButton(
+                  selected = uiState.settings.appLanguage == language,
+                  onClick = { onSetAppLanguage(language) },
+                  shape = SegmentedButtonDefaults.itemShape(index = idx, count = AppLanguage.entries.size),
+                  modifier = Modifier.heightIn(min = 48.dp).testTag("language_${language.name.lowercase()}"),
+                ) {
+                  Text(language.displayName, maxLines = 1)
                 }
               }
             }
@@ -221,8 +313,13 @@ fun SecurityScreen(
           colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.55f)),
         ) {
           LedgerListRow(
-            title = "Privacy",
-            subtitle = "Data stays on this device. Cloud backup is off, and SMS text is only sent when you tap Parse / Draft Template.",
+            title = AppStrings.tr(lang, "Privacy", "ግላዊነት", "Icciitii"),
+            subtitle = AppStrings.tr(
+              lang,
+              "Data stays on this device. Cloud backup is off, and SMS text is only sent when you tap Parse / Draft Template.",
+              "ውሂብዎ በዚህ ስልክ ላይ ብቻ ይቀመጣል። የደመና ምትኬ ጠፍቷል፣ ኤስኤምኤስ የሚላከው Parse / Draft Template ሲነኩ ብቻ ነው።",
+              "Daataan bilbila kana irratti qofa hafa. Kuusaan duumessaa cufaadha; ergaan SMS kan ergamu yeroo Parse / Draft Template tuqxu qofa.",
+            ),
             icon = Icons.Rounded.Shield,
             iconTint = MaterialTheme.colorScheme.primary,
           )

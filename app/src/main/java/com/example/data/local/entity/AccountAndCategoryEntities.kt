@@ -21,7 +21,12 @@ data class AccountEntity(
   val archived: Boolean = false,
   @ColumnInfo(name = "sort_order") val sortOrder: Int = 0,
   @ColumnInfo(name = "created_at") val createdAt: Long = System.currentTimeMillis(),
+  @ColumnInfo(name = "custom_type_label") val customTypeLabel: String? = null,
+  @ColumnInfo(name = "icon_key") val iconKey: String? = null,
+  @ColumnInfo(name = "color_hex") val colorHex: Long? = null,
 ) {
+  fun typeDisplayName(): String = customTypeLabel?.takeIf { it.isNotBlank() } ?: type.displayName
+
   fun senderIdList(): List<String> =
     senderIds.split('\n', ',').map { it.trim() }.filter { it.isNotEmpty() }.distinct()
 }

@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BirrLedger</string>
+    <string name="nav_home">መነሻ</string>
+    <string name="nav_transactions">ታሪክ</string>
+    <string name="nav_budget">በጀት</string>
+    <string name="nav_plans">ዕቅዶች</string>
+    <string name="nav_more">ተጨማሪ</string>
+    <string name="quick_add_entry">መዝግብ</string>
+    <string name="lock_title">BirrLedger ተቆልፏል</string>
+    <string name="lock_subtitle">ፋይናንስዎን ለማየት በጣት አሻራ፣ በፊት ወይም በPIN ይክፈቱ።</string>
+    <string name="lock_button">ክፈት</string>
+</resources>

@@ -5,6 +5,7 @@ import androidx.room.Database
 import androidx.room.Room
 import androidx.room.RoomDatabase
 import androidx.room.TypeConverters
+import androidx.room.migration.Migration
 import androidx.sqlite.db.SupportSQLiteDatabase
 import com.example.data.local.db.dao.AccountDao
 import com.example.data.local.db.dao.BackupDao
@@ -45,7 +46,7 @@ import kotlinx.coroutines.launch
     DebtEntity::class,
     DebtRepaymentEntity::class,
   ],
-  version = 1,
+  version = 3,
   exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -60,6 +61,22 @@ abstract class AppDatabase : RoomDatabase() {
   companion object {
     const val DB_NAME = "birr_ledger.db"
 
+    val MIGRATION_1_2 =
+      object : Migration(1, 2) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL("ALTER TABLE accounts ADD COLUMN custom_type_label TEXT DEFAULT NULL")
+        }
+      }
+
+    val MIGRATION_2_3 =
+      object : Migration(2, 3) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL("ALTER TABLE budgets ADD COLUMN rollover_enabled INTEGER NOT NULL DEFAULT 0")
+          db.execSQL("ALTER TABLE accounts ADD COLUMN icon_key TEXT DEFAULT NULL")
+          db.execSQL("ALTER TABLE accounts ADD COLUMN color_hex INTEGER DEFAULT NULL")
+        }
+      }
+
     @Volatile private var INSTANCE: AppDatabase? = null
 
     fun getInstance(context: Context): AppDatabase =
@@ -73,6 +90,7 @@ abstract class AppDatabase : RoomDatabase() {
       lateinit var db: AppDatabase
       db =
         Room.databaseBuilder(appContext, AppDatabase::class.java, DB_NAME)
+          .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
           .addCallback(
             object : Callback() {
               override fun onCreate(sqliteDb: SupportSQLiteDatabase) {

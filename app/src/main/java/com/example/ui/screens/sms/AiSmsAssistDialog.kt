@@ -32,6 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.data.local.entity.PendingSmsEntity
+import com.example.ui.util.AppStrings
+import com.example.ui.util.LocalAppLanguage
 import com.example.ui.viewmodel.AiSmsMode
 import com.example.ui.viewmodel.AiSmsUiState
 
@@ -48,12 +50,13 @@ fun AiSmsAssistDialog(
   onDraftTemplate: () -> Unit,
   onDismiss: () -> Unit,
 ) {
+  val lang = LocalAppLanguage.current
   val isLoading = aiState is AiSmsUiState.Loading && aiState.smsId == pendingSms.id
   val errorMessage = (aiState as? AiSmsUiState.Error)?.takeIf { it.smsId == pendingSms.id }?.message
   val loadingLabel =
     when ((aiState as? AiSmsUiState.Loading)?.mode) {
-      AiSmsMode.PARSE -> "Extracting fields..."
-      AiSmsMode.DRAFT_TEMPLATE -> "Drafting template..."
+      AiSmsMode.PARSE -> AppStrings.tr(lang, "Extracting fields...", "መረጃ በማውጣት ላይ...", "Odeeffannoo baasaa jira...")
+      AiSmsMode.DRAFT_TEMPLATE -> AppStrings.tr(lang, "Drafting template...", "ቅርጸት በመረቀቅ ላይ...", "Qajeelfama qopheessaa jira...")
       null -> ""
     }
 
@@ -68,7 +71,7 @@ fun AiSmsAssistDialog(
     },
     title = {
       Text(
-        text = "Parse / Draft Template",
+        text = AppStrings.tr(lang, "Parse / Draft Template", "ተንትን / ቅርጸት ፍጠር", "Dubbisi / Qajeelfama Qopheessi"),
         style = MaterialTheme.typography.titleLarge,
       )
     },
@@ -94,7 +97,12 @@ fun AiSmsAssistDialog(
               modifier = Modifier.size(18.dp).padding(top = 2.dp),
             )
             Text(
-              text = "Sends only this SMS text to Gemini to extract fields or draft a template. Nothing is uploaded automatically. Do not send OTPs.",
+              text = AppStrings.tr(
+                lang,
+                "Sends only this SMS text to Gemini to extract fields or draft a template. Nothing is uploaded automatically. Do not send OTPs.",
+                "መረጃ ለማውጣት ወይም ቅርጸት ለመረቀቅ ይህን ኤስኤምኤስ ጽሑፍ ብቻ ወደ Gemini ይልካል። ምንም ነገር በራስ-ሰር አይጫንም። OTP አይላኩ።",
+                "Odeeffannoo baasuu ykn qajeelfama qopheessuuf barruu SMS kana qofa gara Gemini erga. Homtuu ofiin hin olkaa'amu. OTP hin ergin.",
+              ),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSecondaryContainer,
             )
@@ -102,7 +110,7 @@ fun AiSmsAssistDialog(
         }
 
         Text(
-          text = "Sender: ${pendingSms.senderId}",
+          text = AppStrings.tr(lang, "Sender: ${pendingSms.senderId}", "ላኪ: ${pendingSms.senderId}", "Ergaa: ${pendingSms.senderId}"),
           style = MaterialTheme.typography.labelLarge,
         )
 
@@ -164,7 +172,7 @@ fun AiSmsAssistDialog(
           ) {
             Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Parse This SMS")
+            Text(AppStrings.tr(lang, "Parse This SMS", "ይህን ኤስኤምኤስ ተንትን", "SMS Kana Dubbisi"))
           }
           OutlinedButton(
             onClick = onDraftTemplate,
@@ -173,7 +181,7 @@ fun AiSmsAssistDialog(
           ) {
             Icon(Icons.Rounded.Description, contentDescription = null, modifier = Modifier.size(18.dp))
             Spacer(Modifier.width(8.dp))
-            Text("Draft Reusable Template")
+            Text(AppStrings.tr(lang, "Draft Reusable Template", "ዳግም የሚጠቅም ቅርጸት ፍጠር", "Qajeelfama Irra-deebii Qopheessi"))
           }
         }
       }
@@ -185,7 +193,7 @@ fun AiSmsAssistDialog(
         enabled = !isLoading,
         modifier = Modifier.heightIn(min = 48.dp).testTag("ai_assist_cancel_button"),
       ) {
-        Text("Cancel")
+        Text(AppStrings.cancel(lang))
       }
     },
   )

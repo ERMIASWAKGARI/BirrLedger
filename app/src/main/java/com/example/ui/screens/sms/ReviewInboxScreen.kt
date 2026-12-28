@@ -71,7 +71,9 @@ import com.example.platform.sms.SmsPermissionHelper
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.TransactionEditorSheet
 import com.example.ui.theme.LocalLedgerColors
+import com.example.ui.util.AppStrings
 import com.example.ui.util.DateFormatHelper
+import com.example.ui.util.LocalAppLanguage
 import com.example.ui.viewmodel.AiSmsUiState
 import com.example.ui.viewmodel.LedgerUiState
 import kotlinx.coroutines.launch
@@ -117,6 +119,7 @@ fun ReviewInboxScreen(
   onIgnorePending: (Long) -> Unit,
 ) {
   BackHandler(onBack = onBack)
+  val lang = LocalAppLanguage.current
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
   val ledgerColors = LocalLedgerColors.current
@@ -162,15 +165,15 @@ fun ReviewInboxScreen(
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text("Review Inbox") },
+        title = { Text(AppStrings.tr(lang, "Review Inbox", "የገቡ መልዕክቶች ግምገማ", "Sanduuqa Sakatta'iinsaa")) },
         navigationIcon = {
           IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = AppStrings.back(lang))
           }
         },
         actions = {
           IconButton(onClick = onOpenPasteSms, modifier = Modifier.testTag("inbox_paste_sms_button")) {
-            Icon(Icons.Rounded.ContentPaste, contentDescription = "Paste SMS")
+            Icon(Icons.Rounded.ContentPaste, contentDescription = AppStrings.tr(lang, "Paste SMS", "ኤስኤምኤስ ለጥፍ", "SMS Maxxansi"))
           }
         },
       )
@@ -189,12 +192,17 @@ fun ReviewInboxScreen(
           ) {
             Icon(Icons.Rounded.Sms, contentDescription = null, tint = MaterialTheme.colorScheme.onSecondaryContainer)
             Text(
-              text = "Automatic SMS capture is off. Paste SMS still works.",
+              text = AppStrings.tr(
+                lang,
+                "Automatic SMS capture is off. Paste SMS still works.",
+                "ራስ-ሰር ኤስኤምኤስ መሰብሰብ ጠፍቷል። ኤስኤምኤስ መለጠፍ ግን ይሰራል።",
+                "Qabiinsi SMS ofiin cufaadha. SMS maxxansuun garuu ni hojjeta.",
+              ),
               style = MaterialTheme.typography.bodySmall,
               modifier = Modifier.weight(1f).padding(horizontal = 10.dp),
             )
             TextButton(onClick = onOpenPermissionScreen, modifier = Modifier.heightIn(min = 48.dp)) {
-              Text("Enable")
+              Text(AppStrings.enable(lang))
             }
           }
         }
@@ -206,7 +214,7 @@ fun ReviewInboxScreen(
           onClick = { selectedTab = 0 },
           text = {
             Text(
-              text = "Pending (${pendingItems.size})",
+              text = "${AppStrings.tr(lang, "Pending", "በመጠባበቅ ላይ", "Kan Eegu")} (${pendingItems.size})",
               maxLines = 1,
               softWrap = false,
               overflow = TextOverflow.Ellipsis,
@@ -218,7 +226,7 @@ fun ReviewInboxScreen(
           onClick = { selectedTab = 1 },
           text = {
             Text(
-              text = "Unrecognised (${unrecognisedItems.size})",
+              text = "${AppStrings.tr(lang, "Unrecognised", "ያልታወቀ", "Kan Hin Beekamne")} (${unrecognisedItems.size})",
               maxLines = 1,
               softWrap = false,
               overflow = TextOverflow.Ellipsis,
@@ -231,9 +239,16 @@ fun ReviewInboxScreen(
       if (activeList.isEmpty()) {
         EmptyStateView(
           icon = Icons.Rounded.Inbox,
-          title = if (selectedTab == 0) "Nothing pending review" else "No unrecognised messages",
-          description = "New alerts from configured senders or pasted SMS messages will appear here.",
-          actionLabel = "Paste SMS",
+          title =
+            if (selectedTab == 0) AppStrings.tr(lang, "Nothing pending review", "ግምገማ የሚጠብቅ የለም", "Wanti sakatta'iinsa eegu hin jiru")
+            else AppStrings.tr(lang, "No unrecognised messages", "ያልታወቁ መልዕክቶች የሉም", "Ergaan hin beekamne hin jiru"),
+          description = AppStrings.tr(
+            lang,
+            "New alerts from configured senders or pasted SMS messages will appear here.",
+            "ከተዋቀሩ ላኪዎች የሚመጡ አዲስ ማሳወቂያዎች ወይም የተለጠፉ ኤስኤምኤስ እዚህ ይታያሉ።",
+            "Beeksisni haaraan ykn SMS maxxanfame asitti mul'ata.",
+          ),
+          actionLabel = AppStrings.tr(lang, "Paste SMS", "ኤስኤምኤስ ለጥፍ", "SMS Maxxansi"),
           onAction = onOpenPasteSms,
           modifier = Modifier.padding(top = 40.dp),
         )
@@ -307,18 +322,18 @@ fun ReviewInboxScreen(
                 if (item.status == PendingSmsStatus.PENDING && item.parsedAmount != null) {
                   Text(
                     text = buildString {
-                      append("${item.parsedDirection?.name ?: "OUT"} · ${MoneyMath.formatEtb(item.parsedAmount)}")
-                      if ((item.parsedFee ?: 0L) > 0L) append(" · Fee ${MoneyMath.formatEtb(item.parsedFee!!, includeCurrency = false)}")
+                      append("${AppStrings.smsDirection(item.parsedDirection ?: SmsDirection.OUT, lang)} · ${MoneyMath.formatEtb(item.parsedAmount)}")
+                      if ((item.parsedFee ?: 0L) > 0L) append(" · ${AppStrings.tr(lang, "Fee", "ክፍያ", "Kaffaltii")} ${MoneyMath.formatEtb(item.parsedFee!!, includeCurrency = false)}")
                       suggestedAccount?.let { append(" · ${it.name}") }
                     },
                     style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
                     color = MaterialTheme.colorScheme.primary,
                   )
                   item.parsedCounterparty?.let {
-                    Text("Counterparty: $it", style = MaterialTheme.typography.bodySmall)
+                    Text(AppStrings.tr(lang, "Counterparty: $it", "ተቃዋሚ/ነጋዴ: $it", "Daldalaa: $it"), style = MaterialTheme.typography.bodySmall)
                   }
                   item.parsedReference?.let {
-                    Text("Ref: $it", style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                    Text(AppStrings.tr(lang, "Ref: $it", "ማጣቀሻ: $it", "Wabii: $it"), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
                   }
                   if (discrepancy != null && currentBal != null) {
                     if (!discrepancy.hasDiscrepancy) {
@@ -333,7 +348,7 @@ fun ReviewInboxScreen(
                         ) {
                           Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = ledgerColors.income)
                           Text(
-                            text = " Balance will match SMS after confirming (${MoneyMath.formatEtb(discrepancy.reportedBalance)})",
+                            text = " ${AppStrings.tr(lang, "Balance will match SMS after confirming (${MoneyMath.formatEtb(discrepancy.reportedBalance)})", "ከማረጋገጥ በኋላ ቀሪ ከኤስኤምኤስ ጋር ይዛመዳል (${MoneyMath.formatEtb(discrepancy.reportedBalance)})", "Erga mirkaneeffamee hafteen SMS waliin walsima (${MoneyMath.formatEtb(discrepancy.reportedBalance)})")}",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onPrimaryContainer,
                           )
@@ -349,19 +364,24 @@ fun ReviewInboxScreen(
                           Row(verticalAlignment = Alignment.CenterVertically) {
                             Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = ledgerColors.warning)
                             Text(
-                              text = " Prior balance gap: ${MoneyMath.formatEtb(discrepancy.difference, showPlusSign = true)}",
+                              text = " ${AppStrings.tr(lang, "Prior balance gap: ${MoneyMath.formatEtb(discrepancy.difference, showPlusSign = true)}", "የቀድሞ ቀሪ ልዩነት: ${MoneyMath.formatEtb(discrepancy.difference, showPlusSign = true)}", "Garaagarummaa haftee duraa: ${MoneyMath.formatEtb(discrepancy.difference, showPlusSign = true)}")}",
                               style = MaterialTheme.typography.labelLarge,
                             )
                           }
                           Text(
-                            text = "Now: ${MoneyMath.formatEtb(currentBal)} · After SMS: ${MoneyMath.formatEtb(discrepancy.calculatedBalance)} · SMS says: ${MoneyMath.formatEtb(discrepancy.reportedBalance)}",
+                            text = AppStrings.tr(
+                              lang,
+                              "Now: ${MoneyMath.formatEtb(currentBal)} · After SMS: ${MoneyMath.formatEtb(discrepancy.calculatedBalance)} · SMS says: ${MoneyMath.formatEtb(discrepancy.reportedBalance)}",
+                              "አሁን: ${MoneyMath.formatEtb(currentBal)} · ከኤስኤምኤስ በኋላ: ${MoneyMath.formatEtb(discrepancy.calculatedBalance)} · ኤስኤምኤስ: ${MoneyMath.formatEtb(discrepancy.reportedBalance)}",
+                              "Amma: ${MoneyMath.formatEtb(currentBal)} · SMS booda: ${MoneyMath.formatEtb(discrepancy.calculatedBalance)} · SMS: ${MoneyMath.formatEtb(discrepancy.reportedBalance)}",
+                            ),
                             style = MaterialTheme.typography.bodySmall,
                           )
                           TextButton(
                             onClick = { openReview(item, autoAdjustToSms = true) },
                             modifier = Modifier.heightIn(min = 48.dp).testTag("inbox_review_fix_gap_${item.id}"),
                           ) {
-                            Text("Confirm & fix gap together")
+                            Text(AppStrings.tr(lang, "Confirm & fix gap together", "አረጋግጥ እና ልዩነቱን አስተካክል", "Mirkaneessi & garaagarummaa sirreessi"))
                           }
                         }
                       }
@@ -377,13 +397,13 @@ fun ReviewInboxScreen(
                           onClick = { openReview(item) },
                           modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp).testTag("inbox_confirm_${item.id}"),
                         ) {
-                          Text("Confirm / Edit", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                          Text(AppStrings.tr(lang, "Confirm / Edit", "አረጋግጥ / አርትዕ", "Mirkaneessi / Gulaali"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         OutlinedButton(
                           onClick = { onIgnorePending(item.id) },
                           modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
-                          Text("Ignore", maxLines = 1, softWrap = false)
+                          Text(AppStrings.ignore(lang), maxLines = 1, softWrap = false)
                         }
                       }
                     } else {
@@ -392,13 +412,13 @@ fun ReviewInboxScreen(
                           onClick = { openReview(item) },
                           modifier = Modifier.weight(1f).heightIn(min = 48.dp).testTag("inbox_confirm_${item.id}"),
                         ) {
-                          Text("Confirm / Edit", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                          Text(AppStrings.tr(lang, "Confirm / Edit", "አረጋግጥ / አርትዕ", "Mirkaneessi / Gulaali"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                         }
                         OutlinedButton(
                           onClick = { onIgnorePending(item.id) },
                           modifier = Modifier.heightIn(min = 48.dp),
                         ) {
-                          Text("Ignore", maxLines = 1, softWrap = false)
+                          Text(AppStrings.ignore(lang), maxLines = 1, softWrap = false)
                         }
                       }
                     }
@@ -410,7 +430,7 @@ fun ReviewInboxScreen(
                     ) {
                       Icon(Icons.Rounded.Link, contentDescription = null)
                       Spacer(Modifier.width(6.dp))
-                      Text("Link to Plan (Bill, Goal, Equb, Debt)", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                      Text(AppStrings.tr(lang, "Link to Plan (Bill, Goal, Equb, Debt)", "ከዕቅድ ጋር አገናኝ (ሂሳብ፣ ግብ፣ እቁብ፣ ብድር)", "Karoora waliin walqabsiisi"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
                   }
                 } else {
@@ -423,13 +443,13 @@ fun ReviewInboxScreen(
                           onClick = { openReview(item) },
                           modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
-                          Text("Enter", maxLines = 1, softWrap = false)
+                          Text(AppStrings.tr(lang, "Enter", "መዝግብ", "Galchi"), maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(
                           onClick = { onCreateTemplateFromSms(item.senderId, item.body) },
                           modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                         ) {
-                          Text("Template", maxLines = 1, softWrap = false)
+                          Text(AppStrings.tr(lang, "Template", "ቅርጸት", "Qajeelfama"), maxLines = 1, softWrap = false)
                         }
                       }
                     } else {
@@ -438,13 +458,13 @@ fun ReviewInboxScreen(
                           onClick = { openReview(item) },
                           modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         ) {
-                          Text("Enter", maxLines = 1, softWrap = false)
+                          Text(AppStrings.tr(lang, "Enter", "መዝግብ", "Galchi"), maxLines = 1, softWrap = false)
                         }
                         OutlinedButton(
                           onClick = { onCreateTemplateFromSms(item.senderId, item.body) },
                           modifier = Modifier.weight(1f).heightIn(min = 48.dp),
                         ) {
-                          Text("Template", maxLines = 1, softWrap = false)
+                          Text(AppStrings.tr(lang, "Template", "ቅርጸት", "Qajeelfama"), maxLines = 1, softWrap = false)
                         }
                       }
                     }
@@ -458,7 +478,7 @@ fun ReviewInboxScreen(
                   ) {
                     Icon(Icons.Rounded.AutoAwesome, contentDescription = null)
                     Spacer(Modifier.width(6.dp))
-                    Text("Parse / Draft Template", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(AppStrings.tr(lang, "Parse / Draft Template", "ተንትን / ቅርጸት ፍጠር", "Dubbisi / Qajeelfama Qopheessi"), maxLines = 1, overflow = TextOverflow.Ellipsis)
                   }
                   FlowRow(
                     modifier = Modifier.fillMaxWidth(),
@@ -472,7 +492,7 @@ fun ReviewInboxScreen(
                       ) {
                         Icon(Icons.Rounded.Link, contentDescription = null)
                         Spacer(Modifier.width(6.dp))
-                        Text("Link to Plan", maxLines = 1, softWrap = false)
+                        Text(AppStrings.tr(lang, "Link to Plan", "ከዕቅድ ጋር አገናኝ", "Karoora waliin walqabsiisi"), maxLines = 1, softWrap = false)
                       }
                     } else {
                       Spacer(Modifier.width(1.dp))
@@ -481,7 +501,7 @@ fun ReviewInboxScreen(
                       onClick = { onIgnorePending(item.id) },
                       modifier = Modifier.heightIn(min = 48.dp),
                     ) {
-                      Text("Ignore", maxLines = 1, softWrap = false)
+                      Text(AppStrings.ignore(lang), maxLines = 1, softWrap = false)
                     }
                   }
                 }
@@ -514,8 +534,10 @@ fun ReviewInboxScreen(
       existing = null,
       accounts = uiState.activeAccounts.ifEmpty { uiState.accounts },
       categories = uiState.categories,
-      titleOverride = if (draft != null) "Confirm AI-Parsed Entry" else "Confirm SMS Entry",
-      saveLabelOverride = "Confirm & Save",
+      titleOverride =
+        if (draft != null) AppStrings.tr(lang, "Confirm AI-Parsed Entry", "በAI የተነበበ መዝገብ አረጋግጥ", "Galmee AI dubbifame mirkaneessi")
+        else AppStrings.tr(lang, "Confirm SMS Entry", "የኤስኤምኤስ መዝገብ አረጋግጥ", "Galmee SMS mirkaneessi"),
+      saveLabelOverride = AppStrings.tr(lang, "Confirm & Save", "አረጋግጥ እና አስቀምጥ", "Mirkaneessi & Olkaa'i"),
       prefillType = prefillType,
       prefillAmountText = effectiveAmount?.let { MoneyMath.santimToInputString(it) }.orEmpty(),
       prefillFeeText = effectiveFee?.takeIf { it > 0L }?.let { MoneyMath.santimToInputString(it) }.orEmpty(),

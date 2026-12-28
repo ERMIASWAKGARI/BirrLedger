@@ -70,6 +70,8 @@ import com.example.domain.sms.SmsParser
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.LedgerListRow
 import com.example.ui.theme.LocalLedgerColors
+import com.example.ui.util.AppStrings
+import com.example.ui.util.LocalAppLanguage
 import com.example.ui.viewmodel.LedgerUiState
 import kotlinx.coroutines.launch
 
@@ -99,6 +101,7 @@ fun SmsTemplatesScreen(
 ) {
   BackHandler(onBack = onBack)
 
+  val lang = LocalAppLanguage.current
   var editing by remember { mutableStateOf<SmsTemplateEntity?>(null) }
   var showEditor by remember(prefillSender, prefillSample, prefillPattern) {
     mutableStateOf(prefillSender.isNotBlank() || prefillSample.isNotBlank() || prefillPattern.isNotBlank())
@@ -111,10 +114,10 @@ fun SmsTemplatesScreen(
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text("SMS Formats") },
+        title = { Text(AppStrings.tr(lang, "SMS Formats", "የኤስኤምኤስ ቅርጸቶች", "Bifa SMS")) },
         navigationIcon = {
           IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = AppStrings.back(lang))
           }
         },
       )
@@ -127,16 +130,21 @@ fun SmsTemplatesScreen(
         },
         modifier = Modifier.testTag("add_template_fab"),
       ) {
-        Icon(Icons.Rounded.Add, contentDescription = "Add SMS template")
+        Icon(Icons.Rounded.Add, contentDescription = AppStrings.tr(lang, "Add SMS template", "የኤስኤምኤስ ቅርጸት ጨምር", "Qajeelfama SMS dabali"))
       }
     },
   ) { innerPadding ->
     if (uiState.smsTemplates.isEmpty()) {
       EmptyStateView(
         icon = Icons.Rounded.Sms,
-        title = "No SMS formats yet",
-        description = "Create templates using your real bank or wallet messages with placeholders like {amount}, {fee}, {balance}, {counterparty}, {reference}, and {skip}.",
-        actionLabel = "Create template",
+        title = AppStrings.tr(lang, "No SMS formats yet", "ገና ምንም የኤስኤምኤስ ቅርጸቶች የሉም", "Ammaaf bifti SMS hin jiru"),
+        description = AppStrings.tr(
+          lang,
+          "Create templates using your real bank or wallet messages with placeholders like {amount}, {fee}, {balance}, {counterparty}, {reference}, and {skip}.",
+          "እውነተኛ የባንክ ወይም የዋሌት መልዕክቶችን በመጠቀም እንደ {amount}, {fee}, {balance}, {counterparty}, {reference}, እና {skip} ባሉ ቦታ ያዢዎች ቅርጸት ይፍጠሩ።",
+          "Ergaa baankii ykn borsaa dhugaa fayyadamuun akka {amount}, {fee}, {balance}, {counterparty}, {reference}, fi {skip} waliin qajeelfama uumi.",
+        ),
+        actionLabel = AppStrings.tr(lang, "Create template", "ቅርጸት ፍጠር", "Qajeelfama uumi"),
         actionTestTag = "create_first_template_button",
         onAction = {
           editing = null
@@ -157,7 +165,7 @@ fun SmsTemplatesScreen(
           ) {
             LedgerListRow(
               title = tpl.name,
-              subtitle = "${tpl.senderId} · ${tpl.direction.name} · ${tpl.pattern}",
+              subtitle = "${tpl.senderId} · ${AppStrings.smsDirection(tpl.direction, lang)} · ${tpl.pattern}",
               icon = Icons.Rounded.Sms,
               iconTint = if (tpl.enabled) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurfaceVariant,
               onClick = {
@@ -223,6 +231,7 @@ fun SmsTemplateEditorSheet(
     enabled: Boolean,
   ) -> LedgerResult<Long>,
 ) {
+  val lang = LocalAppLanguage.current
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val scope = rememberCoroutineScope()
   val ledgerColors = LocalLedgerColors.current
@@ -259,12 +268,14 @@ fun SmsTemplateEditorSheet(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
-          text = if (existing == null) "New SMS Template" else "Edit SMS Template",
+          text =
+            if (existing == null) AppStrings.tr(lang, "New SMS Template", "አዲስ የኤስኤምኤስ ቅርጸት", "Qajeelfama SMS Haaraa")
+            else AppStrings.tr(lang, "Edit SMS Template", "የኤስኤምኤስ ቅርጸት አርትዕ", "Qajeelfama SMS Gulaali"),
           style = MaterialTheme.typography.titleLarge,
         )
         if (existing != null && onDelete != null) {
           IconButton(onClick = { onDelete(existing) }) {
-            Icon(Icons.Rounded.DeleteOutline, contentDescription = "Delete template", tint = MaterialTheme.colorScheme.error)
+            Icon(Icons.Rounded.DeleteOutline, contentDescription = AppStrings.tr(lang, "Delete template", "ቅርጸት አጥፋ", "Qajeelfama balleessi"), tint = MaterialTheme.colorScheme.error)
           }
         }
       }
@@ -276,7 +287,12 @@ fun SmsTemplateEditorSheet(
           modifier = Modifier.fillMaxWidth().testTag("tpl_ai_draft_banner"),
         ) {
           Text(
-            text = "Drafted from your SMS. Check the live preview below and adjust placeholders if needed before saving.",
+            text = AppStrings.tr(
+              lang,
+              "Drafted from your SMS. Check the live preview below and adjust placeholders if needed before saving.",
+              "ከኤስኤምኤስዎ የተረቀቀ። ከማስቀመጥዎ በፊት ከታች ያለውን ቅድመ እይታ ያረጋግጡ።",
+              "SMS kee irraa qophaa'e. Osoo hin olkaa'in dura mul'ata armaan gadii mirkaneessi.",
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
             modifier = Modifier.padding(10.dp),
@@ -290,7 +306,7 @@ fun SmsTemplateEditorSheet(
           name = it
           errorText = null
         },
-        label = { Text("Template Name (e.g., Debit Alert)") },
+        label = { Text(AppStrings.tr(lang, "Template Name (e.g., Debit Alert)", "የቅርጸት ስም (ለምሳሌ: ወጪ ማሳወቂያ)", "Maqaa Qajeelfamaa (fkn. Beeksisa Baasii)")) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth().testTag("tpl_name_input"),
       )
@@ -301,12 +317,15 @@ fun SmsTemplateEditorSheet(
           senderId = it
           errorText = null
         },
-        label = { Text("SMS Sender ID (exact name or number)") },
+        label = { Text(AppStrings.tr(lang, "SMS Sender ID (exact name or number)", "የኤስኤምኤስ ላኪ መለያ (ስም ወይም ቁጥር)", "ID Ergaa SMS (maqaa ykn lakkoofsa)")) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth().testTag("tpl_sender_input"),
       )
       if (knownSenders.isNotEmpty()) {
-        FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+        FlowRow(
+          horizontalArrangement = Arrangement.spacedBy(8.dp),
+          verticalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
           knownSenders.forEach { sender ->
             FilterChip(
               selected = senderId.equals(sender, ignoreCase = true),
@@ -326,32 +345,27 @@ fun SmsTemplateEditorSheet(
             shape = SegmentedButtonDefaults.itemShape(index = idx, count = SmsDirection.entries.size),
             modifier = Modifier.heightIn(min = 48.dp),
           ) {
-            Text(
-              when (dir) {
-                SmsDirection.IN -> "In"
-                SmsDirection.OUT -> "Out"
-                SmsDirection.TRANSFER -> "Transfer"
-              }
-            )
+            Text(AppStrings.smsDirection(dir, lang), maxLines = 1)
           }
         }
       }
 
       if (accounts.isNotEmpty()) {
         var expanded by remember { mutableStateOf(false) }
-        val selectedLabel = accounts.firstOrNull { it.id == defaultAccountId }?.name ?: "Auto from sender"
+        val autoLabel = AppStrings.tr(lang, "Auto from sender", "ከላኪው በራስ-ሰር", "Ergaa irraa ofiin")
+        val selectedLabel = accounts.firstOrNull { it.id == defaultAccountId }?.name ?: autoLabel
         ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
           OutlinedTextField(
             value = selectedLabel,
             onValueChange = {},
             readOnly = true,
-            label = { Text("Default Account (optional)") },
+            label = { Text(AppStrings.tr(lang, "Default Account (optional)", "ነባሪ ሂሳብ (አማራጭ)", "Herrega Durtoo (filannoo)")) },
             trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = expanded) },
             modifier = Modifier.fillMaxWidth().menuAnchor(MenuAnchorType.PrimaryNotEditable),
           )
           ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
             DropdownMenuItem(
-              text = { Text("Auto from sender") },
+              text = { Text(autoLabel) },
               onClick = {
                 defaultAccountId = null
                 expanded = false
@@ -370,8 +384,11 @@ fun SmsTemplateEditorSheet(
         }
       }
 
-      Text("Insert placeholder", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      Text(AppStrings.tr(lang, "Insert placeholder", "ቦታ ያዢ አስገባ", "Bakka bu'aa galchi"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
         SmsParser.SUPPORTED_PLACEHOLDERS.forEach { token ->
           AssistChip(
             onClick = {
@@ -390,7 +407,7 @@ fun SmsTemplateEditorSheet(
           pattern = it
           errorText = null
         },
-        label = { Text("Pattern") },
+        label = { Text(AppStrings.tr(lang, "Pattern", "ቅርጸት", "Akkaataa")) },
         placeholder = { Text("Paid ETB {amount} to {counterparty} fee {fee} bal {balance} ref {reference}") },
         minLines = 2,
         maxLines = 5,
@@ -400,8 +417,8 @@ fun SmsTemplateEditorSheet(
       OutlinedTextField(
         value = sampleBody,
         onValueChange = { sampleBody = it },
-        label = { Text("Sample SMS for Live Preview") },
-        placeholder = { Text("Paste a sample SMS message") },
+        label = { Text(AppStrings.tr(lang, "Sample SMS for Live Preview", "ለቅድመ እይታ የናሙና ኤስኤምኤስ", "SMS fakkeenyaa mul'ataaf")) },
+        placeholder = { Text(AppStrings.tr(lang, "Paste a sample SMS message", "የናሙና ኤስኤምኤስ መልዕክት ይለጥፉ", "Ergaa SMS fakkeenyaa maxxansi")) },
         minLines = 2,
         maxLines = 5,
         modifier = Modifier.fillMaxWidth().testTag("tpl_sample_input"),
@@ -418,20 +435,24 @@ fun SmsTemplateEditorSheet(
               Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(3.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                   Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = ledgerColors.income)
-                  Text(" Matched (${fields.direction.name})", style = MaterialTheme.typography.titleSmall, color = ledgerColors.income)
+                  Text(
+                    " ${AppStrings.tr(lang, "Matched", "ተዛምዷል", "Walsime")} (${AppStrings.smsDirection(fields.direction, lang)})",
+                    style = MaterialTheme.typography.titleSmall,
+                    color = ledgerColors.income,
+                  )
                 }
-                Text("Amount: ${MoneyMath.formatEtb(fields.amountSantim)}", style = MaterialTheme.typography.bodySmall)
+                Text("${AppStrings.amount(lang)}: ${MoneyMath.formatEtb(fields.amountSantim)}", style = MaterialTheme.typography.bodySmall)
                 if (fields.feeSantim > 0L) {
-                  Text("Fee: ${MoneyMath.formatEtb(fields.feeSantim)}", style = MaterialTheme.typography.bodySmall)
+                  Text("${AppStrings.tr(lang, "Fee", "ክፍያ", "Kaffaltii")}: ${MoneyMath.formatEtb(fields.feeSantim)}", style = MaterialTheme.typography.bodySmall)
                 }
                 fields.balanceSantim?.let {
-                  Text("Balance: ${MoneyMath.formatEtb(it)}", style = MaterialTheme.typography.bodySmall)
+                  Text("${AppStrings.tr(lang, "Balance", "ቀሪ", "Haftee")}: ${MoneyMath.formatEtb(it)}", style = MaterialTheme.typography.bodySmall)
                 }
                 fields.counterparty?.let {
-                  Text("Counterparty: $it", style = MaterialTheme.typography.bodySmall)
+                  Text("${AppStrings.tr(lang, "Counterparty", "ተቃዋሚ/ነጋዴ", "Daldalaa")}: $it", style = MaterialTheme.typography.bodySmall)
                 }
                 fields.reference?.let {
-                  Text("Reference: $it", style = MaterialTheme.typography.bodySmall)
+                  Text("${AppStrings.tr(lang, "Reference", "ማጣቀሻ", "Wabii")}: $it", style = MaterialTheme.typography.bodySmall)
                 }
               }
             }
@@ -445,7 +466,7 @@ fun SmsTemplateEditorSheet(
               Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.ErrorOutline, contentDescription = null, tint = MaterialTheme.colorScheme.error)
                 Text(
-                  text = " ${err.message ?: "No match"}",
+                  text = " ${err.message ?: AppStrings.tr(lang, "No match", "አልተዛመደም", "Hin walsimne")}",
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onErrorContainer,
                 )
@@ -482,7 +503,7 @@ fun SmsTemplateEditorSheet(
         enabled = !isSaving,
         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("save_template_button"),
       ) {
-        Text(if (isSaving) "Saving..." else "Save Template")
+        Text(if (isSaving) AppStrings.saving(lang) else AppStrings.tr(lang, "Save Template", "ቅርጸት አስቀምጥ", "Qajeelfama Olkaa'i"))
       }
     }
   }

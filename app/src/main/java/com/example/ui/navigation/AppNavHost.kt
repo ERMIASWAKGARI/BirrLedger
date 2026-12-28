@@ -54,12 +54,14 @@ import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import com.example.R
 import com.example.data.local.entity.TransactionEntity
+import com.example.domain.model.AppLanguage
 import com.example.domain.model.SmsDirection
 import com.example.domain.model.TransactionType
 import com.example.ui.components.QuickCashEntrySheet
 import com.example.ui.components.TransactionEditorSheet
 import com.example.platform.notifications.NotificationHelper
 import com.example.ui.screens.budget.BudgetScreen
+import com.example.ui.screens.budget.MonthlyReportScreen
 import com.example.ui.screens.home.HomeScreen
 import com.example.ui.screens.plans.PlansScreen
 import com.example.ui.screens.more.AccountsScreen
@@ -73,6 +75,8 @@ import com.example.ui.screens.sms.ReviewInboxScreen
 import com.example.ui.screens.sms.SmsPermissionScreen
 import com.example.ui.screens.sms.SmsTemplatesScreen
 import com.example.ui.screens.transactions.TransactionsScreen
+import com.example.ui.util.AppStrings
+import com.example.ui.util.DateFormatHelper
 import com.example.ui.viewmodel.LedgerViewModel
 
 private data class BottomTab(
@@ -98,7 +102,17 @@ private object Routes {
   const val SMS_TEMPLATES = "sms_templates"
   const val PASTE_SMS = "paste_sms"
   const val SMS_PERMISSIONS = "sms_permissions"
+  const val MONTHLY_REPORT = "monthly_report"
 }
+
+private fun localizedTabLabel(route: String, lang: AppLanguage): String =
+  when (route) {
+    Routes.HOME -> AppStrings.navHome(lang)
+    Routes.TRANSACTIONS -> AppStrings.navHistory(lang)
+    Routes.BUDGET -> AppStrings.navBudget(lang)
+    Routes.PLANS -> AppStrings.navPlans(lang)
+    else -> AppStrings.navMore(lang)
+  }
 
 private val bottomTabs =
   listOf(
@@ -117,6 +131,8 @@ fun BirrLedgerAppShell(
 ) {
   val navController = rememberNavController()
   val uiState by viewModel.uiState.collectAsStateWithLifecycle()
+  val appLang = uiState.settings.appLanguage
+  DateFormatHelper.configure(uiState.settings.calendarMode, appLang)
   val aiSmsState by viewModel.aiSmsState.collectAsStateWithLifecycle()
   val message by viewModel.message.collectAsStateWithLifecycle()
   val snackbarHostState = remember { SnackbarHostState() }
@@ -212,12 +228,12 @@ fun BirrLedgerAppShell(
                 icon = {
                   Icon(
                     imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                    contentDescription = stringResource(tab.labelRes),
+                    contentDescription = localizedTabLabel(tab.route, appLang),
                   )
                 },
                 label = {
                   Text(
-                    text = stringResource(tab.labelRes),
+                    text = localizedTabLabel(tab.route, appLang),
                     style = navLabelStyle,
                     maxLines = 1,
                     softWrap = false,
@@ -241,7 +257,7 @@ fun BirrLedgerAppShell(
             },
             modifier = Modifier.testTag("quick_add_fab"),
           ) {
-            Icon(Icons.Rounded.Add, contentDescription = stringResource(R.string.quick_add_entry))
+            Icon(Icons.Rounded.Add, contentDescription = AppStrings.quickAdd(appLang))
           }
         }
       },
@@ -264,12 +280,12 @@ fun BirrLedgerAppShell(
                 icon = {
                   Icon(
                     imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
-                    contentDescription = stringResource(tab.labelRes),
+                    contentDescription = localizedTabLabel(tab.route, appLang),
                   )
                 },
                 label = {
                   Text(
-                    text = stringResource(tab.labelRes),
+                    text = localizedTabLabel(tab.route, appLang),
                     style = MaterialTheme.typography.labelSmall,
                     maxLines = 1,
                     softWrap = false,
@@ -324,6 +340,8 @@ fun BirrLedgerAppShell(
               showFullEditor = true
             },
             onAddEntry = { showQuickSheet = true },
+            onToggleAllBalances = viewModel::toggleAllBalances,
+            onToggleAccountBalance = viewModel::toggleAccountBalanceVisibility,
           )
         }
         composable(Routes.TRANSACTIONS) {
@@ -347,6 +365,14 @@ fun BirrLedgerAppShell(
             onDeleteBudget = viewModel::deleteBudget,
             onSetPaydayDay = viewModel::setPaydayStartDay,
             onSaveCategory = viewModel::saveCategory,
+            onOpenMonthlyReport = { navController.navigate(Routes.MONTHLY_REPORT) },
+          )
+        }
+        composable(Routes.MONTHLY_REPORT) {
+          MonthlyReportScreen(
+            uiState = uiState,
+            onBack = { navController.popBackStack() },
+            onGeneratePdf = viewModel::generateMonthlyReportPdf,
           )
         }
         composable(Routes.PLANS) {
@@ -388,8 +414,12 @@ fun BirrLedgerAppShell(
             uiState = uiState,
             onBack = { navController.popBackStack() },
             onSaveAccount = viewModel::saveAccount,
+            onAddCustomAccountType = viewModel::addCustomAccountType,
+            onRemoveCustomAccountType = viewModel::removeCustomAccountType,
             onToggleArchive = viewModel::toggleAccountArchived,
             onDeleteIfEmpty = viewModel::deleteAccountIfEmpty,
+            onToggleAllBalances = viewModel::toggleAllBalances,
+            onToggleAccountBalance = viewModel::toggleAccountBalanceVisibility,
           )
         }
         composable(Routes.CATEGORIES) {
@@ -407,6 +437,8 @@ fun BirrLedgerAppShell(
             onLockNow = { viewModel.lockManager.lockNow() },
             onSetPaydayDay = viewModel::setPaydayStartDay,
             onSetThemeMode = viewModel::setThemeMode,
+            onSetCalendarMode = viewModel::setCalendarMode,
+            onSetAppLanguage = viewModel::setAppLanguage,
           )
         }
         composable(Routes.REMINDERS) {

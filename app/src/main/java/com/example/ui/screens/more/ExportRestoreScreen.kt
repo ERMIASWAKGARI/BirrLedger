@@ -59,7 +59,9 @@ import com.example.domain.backup.BackupCrypto
 import com.example.domain.backup.BackupInspection
 import com.example.domain.backup.BackupSnapshot
 import com.example.domain.schedule.RecurrenceCalculator
+import com.example.ui.util.AppStrings
 import com.example.ui.util.DateFormatHelper
+import com.example.ui.util.LocalAppLanguage
 import com.example.ui.viewmodel.LedgerUiState
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -75,6 +77,7 @@ fun ExportRestoreScreen(
   onRestoreSnapshot: suspend (BackupSnapshot) -> LedgerResult<Unit>,
 ) {
   BackHandler(onBack = onBack)
+  val lang = LocalAppLanguage.current
   val context = LocalContext.current
   val scope = rememberCoroutineScope()
 
@@ -108,15 +111,15 @@ fun ExportRestoreScreen(
                 try {
                   context.contentResolver.openOutputStream(uri)?.use { stream ->
                     stream.write(result.value.toByteArray(Charsets.UTF_8))
-                  } ?: return@withContext "Could not open the chosen file for writing."
+                  } ?: return@withContext AppStrings.tr(lang, "Could not open the chosen file for writing.", "የተመረጠውን ፋይል ለመጻፍ መክፈት አልተቻለም።", "Faayila filatame barreessuuf banuu hin dandeenye.")
                   null
                 } catch (e: Exception) {
-                  e.message ?: "Failed to write backup file."
+                  e.message ?: AppStrings.tr(lang, "Failed to write backup file.", "የምትኬ ፋይል መጻፍ አልተሳካም።", "Faayila kuusaa barreessuun hin milkoofne.")
                 }
               }
             if (writeError == null) {
-              val encNote = if (encryptExport) " (password-encrypted)" else ""
-              statusBanner = true to "JSON backup saved$encNote."
+              val encNote = if (encryptExport) AppStrings.tr(lang, " (password-encrypted)", " (በይለፍ ቃል የተመሰጠረ)", " (jechama icciitiitiin cufame)") else ""
+              statusBanner = true to AppStrings.tr(lang, "JSON backup saved$encNote.", "የJSON ምትኬ ተቀምጧል$encNote።", "Kuusaan JSON olkaa'ameera$encNote.")
               exportPassword = ""
               exportPasswordConfirm = ""
             } else {
@@ -142,14 +145,14 @@ fun ExportRestoreScreen(
                 try {
                   context.contentResolver.openOutputStream(uri)?.use { stream ->
                     stream.write(result.value.toByteArray(Charsets.UTF_8))
-                  } ?: return@withContext "Could not open the chosen file for writing."
+                  } ?: return@withContext AppStrings.tr(lang, "Could not open the chosen file for writing.", "የተመረጠውን ፋይል ለመጻፍ መክፈት አልተቻለም።", "Faayila filatame barreessuuf banuu hin dandeenye.")
                   null
                 } catch (e: Exception) {
-                  e.message ?: "Failed to write CSV file."
+                  e.message ?: AppStrings.tr(lang, "Failed to write CSV file.", "የCSV ፋይል መጻፍ አልተሳካም።", "Faayila CSV barreessuun hin milkoofne.")
                 }
               }
             statusBanner =
-              if (writeError == null) true to "Exported ${uiState.transactions.size} transaction(s) to CSV."
+              if (writeError == null) true to AppStrings.tr(lang, "Exported ${uiState.transactions.size} transaction(s) to CSV.", "${uiState.transactions.size} ግብይቶች ወደ CSV ተልከዋል።", "Daldalli ${uiState.transactions.size} gara CSV ergameera.")
               else false to writeError
           }
         }
@@ -170,10 +173,10 @@ fun ExportRestoreScreen(
                 context.contentResolver.openInputStream(uri)?.use { input ->
                   val out = input.readBytes()
                   if (out.size > 20 * 1024 * 1024) {
-                    throw IllegalStateException("Backup file exceeds the 20 MB safety limit.")
+                    throw IllegalStateException(AppStrings.tr(lang, "Backup file exceeds the 20 MB safety limit.", "የምትኬ ፋይሉ ከ20 MB ገደብ በላይ ነው።", "Faayilli kuusaa daangaa 20 MB caaleera."))
                   }
                   out
-                } ?: throw IllegalStateException("Could not open the selected file.")
+                } ?: throw IllegalStateException(AppStrings.tr(lang, "Could not open the selected file.", "የተመረጠውን ፋይል መክፈት አልተቻለም።", "Faayila filatame banuu hin dandeenye."))
               Result.success(bytes.toString(Charsets.UTF_8))
             } catch (e: Exception) {
               Result.failure(e)
@@ -181,7 +184,7 @@ fun ExportRestoreScreen(
           }
         val text = readResult.getOrNull()
         if (text == null) {
-          statusBanner = false to (readResult.exceptionOrNull()?.message ?: "Could not read backup file.")
+          statusBanner = false to (readResult.exceptionOrNull()?.message ?: AppStrings.tr(lang, "Could not read backup file.", "የምትኬ ፋይሉን ማንበብ አልተቻለም።", "Faayila kuusaa dubbisuu hin dandeenye."))
         } else {
           when (val inspection = withContext(Dispatchers.Default) { BackupCodec.inspectBackup(text) }) {
             is BackupInspection.NeedsPassword -> {
@@ -207,10 +210,10 @@ fun ExportRestoreScreen(
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text("Export & Restore") },
+        title = { Text(AppStrings.tr(lang, "Export & Restore", "ላክ እና መልስ", "Ergi fi Deebisi")) },
         navigationIcon = {
           IconButton(onClick = onBack, modifier = Modifier.testTag("export_back_button")) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = AppStrings.back(lang))
           }
         },
       )
@@ -253,18 +256,25 @@ fun ExportRestoreScreen(
           colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
         ) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
-            Text("Saved Data", style = MaterialTheme.typography.titleMedium)
+            Text(AppStrings.tr(lang, "Saved Data", "የተቀመጠ ውሂብ", "Daataa Olkaa'ame"), style = MaterialTheme.typography.titleMedium)
             Text(
-              text =
-                "${uiState.accounts.size} account(s) · ${uiState.transactions.size} transaction(s) · " +
-                  "${uiState.activeBills.size} bill(s) · ${uiState.activeEqubs.size} Equb · " +
-                  "${uiState.debts.size} debt(s) · ${uiState.smsTemplates.size} SMS format(s)",
+              text = AppStrings.tr(
+                lang,
+                "${uiState.accounts.size} account(s) · ${uiState.transactions.size} transaction(s) · ${uiState.activeBills.size} bill(s) · ${uiState.activeEqubs.size} Equb · ${uiState.debts.size} debt(s) · ${uiState.smsTemplates.size} SMS format(s)",
+                "${uiState.accounts.size} ሂሳቦች · ${uiState.transactions.size} ግብይቶች · ${uiState.activeBills.size} ሂሳብ · ${uiState.activeEqubs.size} እቁብ · ${uiState.debts.size} ብድር · ${uiState.smsTemplates.size} ኤስኤምኤስ ቅርጸቶች",
+                "Herrega ${uiState.accounts.size} · Daldala ${uiState.transactions.size} · Kaffaltii ${uiState.activeBills.size} · Iqqubii ${uiState.activeEqubs.size} · Liqii ${uiState.debts.size} · Bifa SMS ${uiState.smsTemplates.size}",
+              ),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
             if (isDatabaseEmpty) {
               Text(
-                text = "Nothing recorded yet — you can still restore an earlier backup file below.",
+                text = AppStrings.tr(
+                  lang,
+                  "Nothing recorded yet — you can still restore an earlier backup file below.",
+                  "ገና ምንም አልተመዘገበም — ከታች የቀድሞ ምትኬ ፋይል መመለስ ይችላሉ።",
+                  "Ammaaf homtuu hin galmaa'in — kuusaa duraanii armaan gaditti deebisuu dandeessa.",
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.primary,
               )
@@ -284,9 +294,14 @@ fun ExportRestoreScreen(
               Icon(Icons.Rounded.Lock, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
               Spacer(Modifier.width(10.dp))
               Column {
-                Text("JSON Full Backup", style = MaterialTheme.typography.titleMedium)
+                Text(AppStrings.tr(lang, "JSON Full Backup", "ሙሉ JSON ምትኬ", "Kuusaa Guutuu JSON"), style = MaterialTheme.typography.titleMedium)
                 Text(
-                  text = "All accounts, categories, transactions, budgets, plans, and SMS formats.",
+                  text = AppStrings.tr(
+                    lang,
+                    "All accounts, categories, transactions, budgets, plans, and SMS formats.",
+                    "ሁሉም ሂሳቦች፣ ምድቦች፣ ግብይቶች፣ በጀቶች፣ ዕቅዶች እና የኤስኤምኤስ ቅርጸቶች።",
+                    "Herrega, gosa, daldala, baajata, karooraa fi bifa SMS hunda.",
+                  ),
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -298,7 +313,7 @@ fun ExportRestoreScreen(
               verticalAlignment = Alignment.CenterVertically,
               horizontalArrangement = Arrangement.SpaceBetween,
             ) {
-              Text("Encrypt with password", style = MaterialTheme.typography.bodyMedium)
+              Text(AppStrings.tr(lang, "Encrypt with password", "በይለፍ ቃል መስጥር", "Jechama icciitiitiin cufi"), style = MaterialTheme.typography.bodyMedium)
               Switch(
                 checked = encryptExport,
                 onCheckedChange = {
@@ -316,7 +331,16 @@ fun ExportRestoreScreen(
                   exportPassword = it
                   exportPasswordError = null
                 },
-                label = { Text("Password (min ${BackupCrypto.MIN_PASSWORD_LENGTH} characters)") },
+                label = {
+                  Text(
+                    AppStrings.tr(
+                      lang,
+                      "Password (min ${BackupCrypto.MIN_PASSWORD_LENGTH} characters)",
+                      "የይለፍ ቃል (ቢያንስ ${BackupCrypto.MIN_PASSWORD_LENGTH} ፊደላት)",
+                      "Jechama icciitii (yoo xiqqaate qubee ${BackupCrypto.MIN_PASSWORD_LENGTH})",
+                    )
+                  )
+                },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 singleLine = true,
@@ -328,7 +352,7 @@ fun ExportRestoreScreen(
                   exportPasswordConfirm = it
                   exportPasswordError = null
                 },
-                label = { Text("Confirm password") },
+                label = { Text(AppStrings.tr(lang, "Confirm password", "የይለፍ ቃል አረጋግጥ", "Jechama icciitii mirkaneessi")) },
                 visualTransformation = PasswordVisualTransformation(),
                 keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
                 singleLine = true,
@@ -337,7 +361,12 @@ fun ExportRestoreScreen(
                 modifier = Modifier.fillMaxWidth().testTag("export_password_confirm_input"),
               )
               Text(
-                text = "Store this password safely. Without it, an encrypted backup cannot be restored.",
+                text = AppStrings.tr(
+                  lang,
+                  "Store this password safely. Without it, an encrypted backup cannot be restored.",
+                  "ይህን የይለፍ ቃል በደህንነት ያስቀምጡ። ያለእሱ የተመሰጠረ ምትኬ መመለስ አይቻልም።",
+                  "Jechama icciitii kana of eeggannoon olkaa'i. Isaan malee kuusaan cufame hin deebi'u.",
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.error,
               )
@@ -349,11 +378,16 @@ fun ExportRestoreScreen(
                 if (encryptExport) {
                   when {
                     exportPassword.length < BackupCrypto.MIN_PASSWORD_LENGTH -> {
-                      exportPasswordError = "Use at least ${BackupCrypto.MIN_PASSWORD_LENGTH} characters."
+                      exportPasswordError = AppStrings.tr(
+                        lang,
+                        "Use at least ${BackupCrypto.MIN_PASSWORD_LENGTH} characters.",
+                        "ቢያንስ ${BackupCrypto.MIN_PASSWORD_LENGTH} ፊደላት ይጠቀሙ።",
+                        "Yoo xiqqaate qubee ${BackupCrypto.MIN_PASSWORD_LENGTH} fayyadami.",
+                      )
                       return@Button
                     }
                     exportPassword != exportPasswordConfirm -> {
-                      exportPasswordError = "Passwords do not match."
+                      exportPasswordError = AppStrings.tr(lang, "Passwords do not match.", "የይለፍ ቃላቱ አይመሳሰሉም።", "Jechamoonni icciitii wal hin siman.")
                       return@Button
                     }
                   }
@@ -364,7 +398,10 @@ fun ExportRestoreScreen(
             ) {
               Icon(Icons.Rounded.Download, contentDescription = null)
               Spacer(Modifier.width(8.dp))
-              Text(if (encryptExport) "Export Encrypted JSON" else "Export JSON Backup")
+              Text(
+                if (encryptExport) AppStrings.tr(lang, "Export Encrypted JSON", "የተመሰጠረ JSON ላክ", "JSON Cufame Ergi")
+                else AppStrings.tr(lang, "Export JSON Backup", "የJSON ምትኬ ላክ", "Kuusaa JSON Ergi")
+              )
             }
           }
         }
@@ -381,9 +418,9 @@ fun ExportRestoreScreen(
               Icon(Icons.Rounded.TableChart, contentDescription = null, tint = MaterialTheme.colorScheme.secondary)
               Spacer(Modifier.width(10.dp))
               Column {
-                Text("CSV Spreadsheet Export", style = MaterialTheme.typography.titleMedium)
+                Text(AppStrings.tr(lang, "CSV Spreadsheet Export", "የCSV ሰንጠረዥ መላክ", "Gabatee CSV Ergi"), style = MaterialTheme.typography.titleMedium)
                 Text(
-                  text = "Transactions only, formatted in ETB for spreadsheets.",
+                  text = AppStrings.tr(lang, "Transactions only, formatted in ETB for spreadsheets.", "ግብይቶች ብቻ፣ በብር ለሰንጠረዥ የተዘጋጀ።", "Daldala qofa, gabateef ETB dhaan qophaa'e."),
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -391,7 +428,7 @@ fun ExportRestoreScreen(
             }
             if (uiState.transactions.isEmpty()) {
               Text(
-                text = "No transactions to export yet.",
+                text = AppStrings.tr(lang, "No transactions to export yet.", "ገና የሚላኩ ግብይቶች የሉም።", "Ammaaf daldalli ergamu hin jiru."),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
               )
@@ -403,7 +440,7 @@ fun ExportRestoreScreen(
             ) {
               Icon(Icons.Rounded.Download, contentDescription = null)
               Spacer(Modifier.width(8.dp))
-              Text("Export Transactions CSV")
+              Text(AppStrings.tr(lang, "Export Transactions CSV", "ግብይቶችን በCSV ላክ", "Daldala CSV Ergi"))
             }
           }
         }
@@ -420,9 +457,9 @@ fun ExportRestoreScreen(
               Icon(Icons.Rounded.Restore, contentDescription = null, tint = MaterialTheme.colorScheme.tertiary)
               Spacer(Modifier.width(10.dp))
               Column {
-                Text("Restore from JSON Backup", style = MaterialTheme.typography.titleMedium)
+                Text(AppStrings.tr(lang, "Restore from JSON Backup", "ከJSON ምትኬ መልስ", "Kuusaa JSON Irraa Deebisi"), style = MaterialTheme.typography.titleMedium)
                 Text(
-                  text = "Checks the file before replacing your current data.",
+                  text = AppStrings.tr(lang, "Checks the file before replacing your current data.", "አሁን ያለውን ውሂብ ከመተካቱ በፊት ፋይሉን ያረጋግጣል።", "Daataa ammaa osoo hin bakka buusin faayila mirkaneessa."),
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -435,7 +472,7 @@ fun ExportRestoreScreen(
             ) {
               Icon(Icons.Rounded.Restore, contentDescription = null)
               Spacer(Modifier.width(8.dp))
-              Text("Choose Backup File")
+              Text(AppStrings.tr(lang, "Choose Backup File", "የምትኬ ፋይል ምረጥ", "Faayila Kuusaa Filadhu"))
             }
           }
         }
@@ -448,11 +485,11 @@ fun ExportRestoreScreen(
   pendingEncryptedRawText?.let { rawEncrypted ->
     AlertDialog(
       onDismissRequest = { if (!busy) pendingEncryptedRawText = null },
-      title = { Text("Encrypted Backup Password") },
+      title = { Text(AppStrings.tr(lang, "Encrypted Backup Password", "የተመሰጠረ ምትኬ የይለፍ ቃል", "Jechama Icciitii Kuusaa")) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
           Text(
-            text = "This backup is password-protected. Enter the password to continue.",
+            text = AppStrings.tr(lang, "This backup is password-protected. Enter the password to continue.", "ይህ ምትኬ በይለፍ ቃል የተጠበቀ ነው። ለመቀጠል የይለፍ ቃሉን ያስገቡ።", "Kuusaan kun jechama icciitiitiin eegama. Itti fufuuf jechama icciitii galchi."),
             style = MaterialTheme.typography.bodySmall,
           )
           OutlinedTextField(
@@ -461,7 +498,7 @@ fun ExportRestoreScreen(
               decryptPassword = it
               decryptError = null
             },
-            label = { Text("Password") },
+            label = { Text(AppStrings.tr(lang, "Password", "የይለፍ ቃል", "Jechama icciitii")) },
             visualTransformation = PasswordVisualTransformation(),
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password),
             singleLine = true,
@@ -476,7 +513,7 @@ fun ExportRestoreScreen(
           enabled = !busy,
           onClick = {
             if (decryptPassword.isEmpty()) {
-              decryptError = "Enter the backup password."
+              decryptError = AppStrings.tr(lang, "Enter the backup password.", "የምትኬውን የይለፍ ቃል ያስገቡ።", "Jechama icciitii kuusaa galchi.")
               return@Button
             }
             busy = true
@@ -491,7 +528,7 @@ fun ExportRestoreScreen(
                   decryptError = res.error
                 }
                 is BackupInspection.NeedsPassword -> {
-                  decryptError = "Enter the backup password."
+                  decryptError = AppStrings.tr(lang, "Enter the backup password.", "የምትኬውን የይለፍ ቃል ያስገቡ።", "Jechama icciitii kuusaa galchi.")
                 }
               }
               busy = false
@@ -499,12 +536,12 @@ fun ExportRestoreScreen(
           },
           modifier = Modifier.heightIn(min = 48.dp).testTag("restore_unlock_button"),
         ) {
-          Text("Unlock")
+          Text(AppStrings.lockButton(lang))
         }
       },
       dismissButton = {
         TextButton(enabled = !busy, onClick = { pendingEncryptedRawText = null }) {
-          Text("Cancel")
+          Text(AppStrings.cancel(lang))
         }
       },
     )
@@ -515,26 +552,35 @@ fun ExportRestoreScreen(
     val summary = remember(snapshot) { snapshot.summary() }
     AlertDialog(
       onDismissRequest = { if (!busy) pendingRestore = null },
-      title = { Text("Confirm Restore") },
+      title = { Text(AppStrings.tr(lang, "Confirm Restore", "መመለስን ያረጋግጡ", "Deebisuu Mirkaneessi")) },
       text = {
         Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
           Text(
-            text = "Backup ready${if (wasEncrypted) " (decrypted)" else ""} · ${DateFormatHelper.formatShortDate(summary.exportedAt)}",
+            text = AppStrings.tr(
+              lang,
+              "Backup ready${if (wasEncrypted) " (decrypted)" else ""} · ${DateFormatHelper.formatShortDate(summary.exportedAt)}",
+              "ምትኬ ዝግጁ ነው${if (wasEncrypted) " (ተከፍቷል)" else ""} · ${DateFormatHelper.formatShortDate(summary.exportedAt)}",
+              "Kuusaan qophaa'eera${if (wasEncrypted) " (baname)" else ""} · ${DateFormatHelper.formatShortDate(summary.exportedAt)}",
+            ),
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.primary,
           )
           Text(
-            text =
-              "• ${summary.accountCount} account(s)\n" +
-                "• ${summary.categoryCount} category/categories\n" +
-                "• ${summary.transactionCount} transaction(s)\n" +
-                "• ${summary.budgetCount} budget(s), ${summary.billCount} bill(s), ${summary.goalCount} goal(s)\n" +
-                "• ${summary.equbCount} Equb circle(s), ${summary.debtCount} debt(s)\n" +
-                "• ${summary.smsTemplateCount} SMS format(s), ${summary.pendingSmsCount} inbox item(s)",
+            text = AppStrings.tr(
+              lang,
+              "• ${summary.accountCount} account(s)\n• ${summary.categoryCount} category/categories\n• ${summary.transactionCount} transaction(s)\n• ${summary.budgetCount} budget(s), ${summary.billCount} bill(s), ${summary.goalCount} goal(s)\n• ${summary.equbCount} Equb circle(s), ${summary.debtCount} debt(s)\n• ${summary.smsTemplateCount} SMS format(s), ${summary.pendingSmsCount} inbox item(s)",
+              "• ${summary.accountCount} ሂሳቦች\n• ${summary.categoryCount} ምድቦች\n• ${summary.transactionCount} ግብይቶች\n• ${summary.budgetCount} በጀቶች፣ ${summary.billCount} ሂሳቦች፣ ${summary.goalCount} ግቦች\n• ${summary.equbCount} እቁቦች፣ ${summary.debtCount} ብድሮች\n• ${summary.smsTemplateCount} ኤስኤምኤስ ቅርጸቶች፣ ${summary.pendingSmsCount} የገቡ መልዕክቶች",
+              "• Herrega ${summary.accountCount}\n• Gosa ${summary.categoryCount}\n• Daldala ${summary.transactionCount}\n• Baajata ${summary.budgetCount}, kaffaltii ${summary.billCount}, galma ${summary.goalCount}\n• Iqqubii ${summary.equbCount}, liqii ${summary.debtCount}\n• Bifa SMS ${summary.smsTemplateCount}, sanduuqa ${summary.pendingSmsCount}",
+            ),
             style = MaterialTheme.typography.bodySmall,
           )
           Text(
-            text = "Restoring replaces your current data. If anything fails, your existing data stays safe.",
+            text = AppStrings.tr(
+              lang,
+              "Restoring replaces your current data. If anything fails, your existing data stays safe.",
+              "መመለስ አሁን ያለውን ውሂብ ይተካል። ስህተት ቢፈጠር የነበረው ውሂብዎ በደህንነት ይቀራል።",
+              "Deebisuun daataa ammaa bakka buusa. Yoo dogoggorri uumame daataan duraa nagaa ta'ee hafa.",
+            ),
             style = MaterialTheme.typography.bodySmall,
             color = MaterialTheme.colorScheme.error,
           )
@@ -548,7 +594,12 @@ fun ExportRestoreScreen(
             scope.launch {
               when (val res = onRestoreSnapshot(snapshot)) {
                 is LedgerResult.Success -> {
-                  statusBanner = true to "Backup restored (${summary.transactionCount} transactions)."
+                  statusBanner = true to AppStrings.tr(
+                    lang,
+                    "Backup restored (${summary.transactionCount} transactions).",
+                    "ምትኬ ተመልሷል (${summary.transactionCount} ግብይቶች)።",
+                    "Kuusaan deebi'eera (daldala ${summary.transactionCount}).",
+                  )
                 }
                 is LedgerResult.Error -> {
                   statusBanner = false to res.message
@@ -560,12 +611,12 @@ fun ExportRestoreScreen(
           },
           modifier = Modifier.heightIn(min = 48.dp).testTag("restore_confirm_button"),
         ) {
-          Text("Replace & Restore")
+          Text(AppStrings.tr(lang, "Replace & Restore", "ተካ እና መልስ", "Bakka Buusi & Deebisi"))
         }
       },
       dismissButton = {
         TextButton(enabled = !busy, onClick = { pendingRestore = null }) {
-          Text("Cancel")
+          Text(AppStrings.cancel(lang))
         }
       },
     )

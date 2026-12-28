@@ -45,6 +45,7 @@ class BackupAndReminderTest {
   private fun sampleSnapshot(): BackupSnapshot {
     val account1 = AccountEntity(id = 1L, name = "Telebirr", type = AccountType.TELEBIRR, openingBalance = 150_000L, senderIds = "DUMMY_SENDER")
     val account2 = AccountEntity(id = 2L, name = "Cash", type = AccountType.CASH, openingBalance = 20_000L)
+    val account3 = AccountEntity(id = 3L, name = "Main Awash", type = AccountType.OTHER_BANK, openingBalance = 50_000L, customTypeLabel = "Awash Bank")
     val catFood = CategoryEntity(id = 1L, name = "Food", kind = CategoryKind.EXPENSE, icon = "restaurant", colorHex = 0xFFE57373L)
     val catFees = CategoryEntity(id = 2L, name = "Fees", kind = CategoryKind.EXPENSE, icon = "receipt", colorHex = 0xFF78909CL, isSystemFees = true)
     val template = SmsTemplateEntity(id = 1L, senderId = "DUMMY_SENDER", name = "Dummy Out", pattern = "DUMMY paid {amount}", direction = SmsDirection.OUT, sampleBody = "DUMMY paid 100", defaultAccountId = 1L)
@@ -62,7 +63,7 @@ class BackupAndReminderTest {
     return BackupSnapshot(
       exportedAt = 1_760_000_000_000L,
       settings = BackupSettingsPayload(paydayStartDay = 25, themeMode = ThemeMode.DARK),
-      accounts = listOf(account1, account2),
+      accounts = listOf(account1, account2, account3),
       categories = listOf(catFood, catFees),
       transactions = listOf(tx),
       smsTemplates = listOf(template),

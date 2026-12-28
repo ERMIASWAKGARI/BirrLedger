@@ -55,7 +55,9 @@ import com.example.domain.model.TransactionType
 import com.example.ui.components.EmptyStateView
 import com.example.ui.screens.home.TransactionRowItem
 import com.example.ui.theme.LocalLedgerColors
+import com.example.ui.util.AppStrings
 import com.example.ui.util.DateFormatHelper
+import com.example.ui.util.LocalAppLanguage
 import com.example.ui.viewmodel.DateRangeFilter
 import com.example.ui.viewmodel.LedgerUiState
 import com.example.ui.viewmodel.TransactionFilters
@@ -70,6 +72,7 @@ fun TransactionsScreen(
   modifier: Modifier = Modifier,
 ) {
   val ledgerColors = LocalLedgerColors.current
+  val lang = LocalAppLanguage.current
   val accountsById = remember(uiState.accounts) { uiState.accounts.associateBy { it.id } }
   val categoriesById = remember(uiState.categories) { uiState.categories.associateBy { it.id } }
   var showFilterDialog by remember { mutableStateOf(false) }
@@ -86,7 +89,7 @@ fun TransactionsScreen(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
-        text = "Transactions",
+        text = AppStrings.tr(lang, "Transactions", "ግብይቶች", "Daldala"),
         style = MaterialTheme.typography.headlineMedium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -98,7 +101,7 @@ fun TransactionsScreen(
       ) {
         Icon(
           Icons.Rounded.FilterList,
-          contentDescription = "Filter transactions",
+          contentDescription = AppStrings.tr(lang, "Filter transactions", "ግብይቶችን አጣራ", "Daldala calali"),
           tint =
             if (uiState.filters.hasActiveFilter) MaterialTheme.colorScheme.primary
             else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -109,12 +112,12 @@ fun TransactionsScreen(
     OutlinedTextField(
       value = uiState.filters.query,
       onValueChange = onQueryChange,
-      placeholder = { Text("Search merchant, note, reference, account...") },
+      placeholder = { Text(AppStrings.tr(lang, "Search merchant, note, reference, account...", "ነጋዴ፣ ማስታወሻ፣ ማጣቀሻ፣ ሂሳብ ፈልግ...", "Daldalaa, yaadannoo, wabii, herrega barbaadi...")) },
       leadingIcon = { Icon(Icons.Rounded.Search, contentDescription = null) },
       trailingIcon = {
         if (uiState.filters.query.isNotEmpty()) {
           IconButton(onClick = { onQueryChange("") }) {
-            Icon(Icons.Rounded.Close, contentDescription = "Clear search")
+            Icon(Icons.Rounded.Close, contentDescription = AppStrings.tr(lang, "Clear search", "ፍለጋ አጽዳ", "Barbaada haqi"))
           }
         }
       },
@@ -137,10 +140,10 @@ fun TransactionsScreen(
       horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
       listOf(
-        null to "All",
-        TransactionType.EXPENSE to "Expense",
-        TransactionType.INCOME to "Income",
-        TransactionType.TRANSFER to "Transfer",
+        null to AppStrings.all(lang),
+        TransactionType.EXPENSE to AppStrings.txType(TransactionType.EXPENSE, lang),
+        TransactionType.INCOME to AppStrings.income(lang),
+        TransactionType.TRANSFER to AppStrings.txType(TransactionType.TRANSFER, lang),
       ).forEach { (type, label) ->
         FilterChip(
           selected = uiState.filters.type == type,
@@ -152,12 +155,12 @@ fun TransactionsScreen(
       FilterChip(
         selected = uiState.filters.dateRange != DateRangeFilter.ALL,
         onClick = { showFilterDialog = true },
-        label = { Text(uiState.filters.dateRange.label) },
+        label = { Text(AppStrings.dateRangeFilter(uiState.filters.dateRange, lang)) },
         modifier = Modifier.heightIn(min = 48.dp),
       )
       if (uiState.filters.hasActiveFilter) {
         TextButton(onClick = onResetFilters, modifier = Modifier.heightIn(min = 48.dp)) {
-          Text("Reset")
+          Text(AppStrings.reset(lang))
         }
       }
     }
@@ -171,11 +174,11 @@ fun TransactionsScreen(
         item {
           EmptyStateView(
             icon = Icons.Rounded.SearchOff,
-            title = if (uiState.filters.hasActiveFilter) "No matching entries" else "No transactions yet",
+            title = if (uiState.filters.hasActiveFilter) AppStrings.tr(lang, "No matching entries", "ተዛማጅ ግብይት አልተገኘም", "Daldalli walsimu hin argamne") else AppStrings.tr(lang, "No transactions yet", "ገና ምንም ግብይቶች የሉም", "Amma daldalli hin jiru"),
             description =
-              if (uiState.filters.hasActiveFilter) "Try clearing your search or filters."
-              else "Use the Add button to record your first income, expense, or transfer.",
-            actionLabel = if (uiState.filters.hasActiveFilter) "Clear filters" else null,
+              if (uiState.filters.hasActiveFilter) AppStrings.tr(lang, "Try clearing your search or filters.", "ፍለጋውን ወይም ማጣሪያውን ለማጽዳት ይሞክሩ።", "Barbaada ykn calaltuu haquuf yaali.")
+              else AppStrings.tr(lang, "Use the Add button to record your first income, expense, or transfer.", "የመጀመሪያውን ገቢ፣ ወጪ ወይም ማስተላለፍ ለመመዝገብ የመደመር አዝራሩን ይጠቀሙ።", "Galii, baasii ykn dabarsa jalqabaa galmeessuuf mallattoo + fayyadami."),
+            actionLabel = if (uiState.filters.hasActiveFilter) AppStrings.tr(lang, "Clear filters", "ማጣሪያ አጽዳ", "Calaltuu haqi") else null,
             onAction = if (uiState.filters.hasActiveFilter) onResetFilters else null,
           )
         }
@@ -248,6 +251,7 @@ private fun TransactionFilterDialog(
   onReset: () -> Unit,
   onDismiss: () -> Unit,
 ) {
+  val lang = LocalAppLanguage.current
   var accountId by remember { mutableStateOf(filters.accountId) }
   var categoryId by remember { mutableStateOf(filters.categoryId) }
   var type by remember { mutableStateOf(filters.type) }
@@ -255,33 +259,33 @@ private fun TransactionFilterDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Filter Transactions") },
+    title = { Text(AppStrings.tr(lang, "Filter Transactions", "ግብይቶችን አጣራ", "Daldala Calali")) },
     text = {
       Column(
         modifier = Modifier.fillMaxWidth().verticalScroll(rememberScrollState()),
         verticalArrangement = Arrangement.spacedBy(12.dp),
       ) {
         FilterDropdown(
-          label = "Account",
-          options = listOf(null to "All accounts") + accounts.map { it.id to it.name },
+          label = AppStrings.account(lang),
+          options = listOf(null to AppStrings.tr(lang, "All accounts", "ሁሉም ሂሳቦች", "Herrega hunda")) + accounts.map { it.id to it.name },
           selectedKey = accountId,
           onSelected = { accountId = it },
         )
         FilterDropdown(
-          label = "Category",
-          options = listOf(null to "All categories") + categories.map { it.id to "${it.name} (${it.kind.displayName})" },
+          label = AppStrings.category(lang),
+          options = listOf(null to AppStrings.tr(lang, "All categories", "ሁሉም ምድቦች", "Gosa hunda")) + categories.map { it.id to "${it.name} (${AppStrings.categoryKind(it.kind, lang)})" },
           selectedKey = categoryId,
           onSelected = { categoryId = it },
         )
         FilterDropdown(
-          label = "Type",
-          options = listOf(null to "All types") + TransactionType.entries.map { it to it.displayName },
+          label = AppStrings.type(lang),
+          options = listOf(null to AppStrings.tr(lang, "All types", "ሁሉም ዓይነቶች", "Gosa hunda")) + TransactionType.entries.map { it to AppStrings.txType(it, lang) },
           selectedKey = type,
           onSelected = { type = it },
         )
         FilterDropdown(
-          label = "Date range",
-          options = DateRangeFilter.entries.map { it to it.label },
+          label = AppStrings.tr(lang, "Date range", "የቀን ክልል", "Daangaa guyyaa"),
+          options = DateRangeFilter.entries.map { it to AppStrings.dateRangeFilter(it, lang) },
           selectedKey = dateRange,
           onSelected = { dateRange = it ?: DateRangeFilter.ALL },
         )
@@ -300,14 +304,14 @@ private fun TransactionFilterDialog(
           )
         }
       ) {
-        Text("Apply")
+        Text(AppStrings.apply(lang))
       }
     },
     dismissButton = {
       Row {
-        TextButton(onClick = onReset) { Text("Reset") }
+        TextButton(onClick = onReset) { Text(AppStrings.reset(lang)) }
         Spacer(Modifier.width(4.dp))
-        TextButton(onClick = onDismiss) { Text("Cancel") }
+        TextButton(onClick = onDismiss) { Text(AppStrings.cancel(lang)) }
       }
     },
   )

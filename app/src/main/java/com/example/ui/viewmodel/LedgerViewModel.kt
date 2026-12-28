@@ -33,6 +33,8 @@ import com.example.domain.ledger.BudgetPeriod
 import com.example.domain.ledger.BudgetProgress
 import com.example.domain.ledger.MonthlyCashFlowPoint
 import com.example.domain.model.AccountType
+import com.example.domain.model.AppLanguage
+import com.example.domain.model.CalendarMode
 import com.example.domain.model.CategoryKind
 import com.example.domain.model.DebtDirection
 import com.example.domain.model.EqubPaymentKind
@@ -43,6 +45,10 @@ import com.example.domain.model.SmsDirection
 import com.example.domain.model.ThemeMode
 import com.example.domain.model.TransactionSource
 import com.example.domain.model.TransactionType
+import com.example.domain.report.MonthlyComparisonReport
+import com.example.domain.report.MonthlyReportCalculator
+import com.example.platform.report.MonthlyReportPdfGenerator
+import com.example.ui.util.DateFormatHelper
 import com.example.domain.sms.AiParsedSmsDraft
 import com.example.domain.sms.AiTemplateDraft
 import com.example.domain.sms.SmsParseResult
@@ -53,6 +59,7 @@ import com.example.platform.notifications.ReminderScheduler
 import com.example.platform.security.AppLockManager
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
@@ -106,8 +113,10 @@ data class LedgerUiState(
   val currentPeriodSpendingByCategory: Map<Long, Long> = emptyMap(),
   val currentPeriodIncomeByCategory: Map<Long, Long> = emptyMap(),
   val currentPeriod: BudgetPeriod? = null,
+  val daysRemainingInPeriod: Int = 1,
   val overallBudget: BudgetProgress? = null,
   val categoryBudgets: List<BudgetProgress> = emptyList(),
+  val monthlyReport: MonthlyComparisonReport? = null,
   val sixMonthSeries: List<MonthlyCashFlowPoint> = emptyList(),
   val activeBills: List<BillEntity> = emptyList(),
   val activeGoals: List<SavingsGoalEntity> = emptyList(),
@@ -123,7 +132,16 @@ data class LedgerUiState(
   val settings: AppSettings = AppSettings(),
   val feesCategoryId: Long? = null,
   val isLoaded: Boolean = false,
-)
+) {
+  val customAccountTypes: List<String>
+    get() {
+      val builtInLower = AccountType.entries.map { it.displayName.lowercase() }.toSet()
+      val seen = mutableSetOf<String>()
+      return (settings.customAccountTypes + accounts.mapNotNull { it.customTypeLabel })
+        .map { it.trim() }
+        .filter { it.isNotEmpty() && it.lowercase() !in builtInLower && seen.add(it.lowercase()) }
+    }
+}
 
 private data class PlansBundle(
   val budgets: List<com.example.data.local.entity.BudgetEntity>,
@@ -177,8 +195,10 @@ class LedgerViewModel(
     val currentPeriodSpendingByCategory: Map<Long, Long>,
     val currentPeriodIncomeByCategory: Map<Long, Long>,
     val currentPeriod: BudgetPeriod,
+    val daysRemainingInPeriod: Int,
     val overallBudget: BudgetProgress?,
     val categoryBudgets: List<BudgetProgress>,
+    val monthlyReport: MonthlyComparisonReport,
     val sixMonthSeries: List<MonthlyCashFlowPoint>,
     val plans: PlansBundle,
     val inboxItems: List<PendingSmsEntity>,
@@ -199,6 +219,7 @@ class LedgerViewModel(
       combine(settingsDataStore.settings, plansFlow) { settings, plans -> settings to plans },
     ) { accounts, categories, transactions, (inboxItems, templates), (settings, plans) ->
       lockManager.onSettingsLoaded(settings.appLockEnabled)
+      DateFormatHelper.configure(settings.calendarMode, settings.appLanguage)
 
       val snapshots = accounts.map { it.toSnapshot() }
       val records = transactions.map { it.toRecord() }
@@ -209,27 +230,66 @@ class LedgerViewModel(
 
       val now = System.currentTimeMillis()
       val period = BudgetCalculator.currentPeriod(now, settings.paydayStartDay)
+      val prevPeriod = BudgetCalculator.previousPeriod(period, settings.paydayStartDay)
+      val daysLeft = BudgetCalculator.daysRemainingInPeriod(period, now)
+
       val periodRecords = records.filter { it.occurredAt in period.startMillis until period.endMillisExclusive }
+      val prevPeriodRecords = records.filter { it.occurredAt in prevPeriod.startMillis until prevPeriod.endMillisExclusive }
+
       val summary = BalanceCalculator.summarizePeriod(periodRecords)
+      val prevSummary = BalanceCalculator.summarizePeriod(prevPeriodRecords)
       val spendByCat = BalanceCalculator.spendingByCategory(periodRecords, feesCategoryId)
+      val prevSpendByCat = BalanceCalculator.spendingByCategory(prevPeriodRecords, feesCategoryId)
       val incomeByCat = BalanceCalculator.incomeByCategory(periodRecords)
 
       val overallBudgetRow = plans.budgets.firstOrNull { it.categoryId == null }
       val overallProgress =
-        overallBudgetRow?.let {
-          BudgetProgress(categoryId = null, limitSantim = it.limitAmount, spentSantim = summary.spending)
+        overallBudgetRow?.let { row ->
+          val rollover =
+            BudgetCalculator.rolloverFromPrevious(
+              baseLimitSantim = row.limitAmount,
+              previousSpentSantim = prevSummary.spending,
+              rolloverEnabled = row.rolloverEnabled,
+            )
+          BudgetProgress(
+            categoryId = null,
+            limitSantim = row.limitAmount + rollover,
+            spentSantim = summary.spending,
+            baseLimitSantim = row.limitAmount,
+            rolloverSantim = rollover,
+            rolloverEnabled = row.rolloverEnabled,
+          )
         }
       val categoryProgress =
         plans.budgets
           .filter { it.categoryId != null }
           .map { row ->
+            val rollover =
+              BudgetCalculator.rolloverFromPrevious(
+                baseLimitSantim = row.limitAmount,
+                previousSpentSantim = prevSpendByCat[row.categoryId] ?: 0L,
+                rolloverEnabled = row.rolloverEnabled,
+              )
             BudgetProgress(
               categoryId = row.categoryId,
-              limitSantim = row.limitAmount,
+              limitSantim = row.limitAmount + rollover,
               spentSantim = spendByCat[row.categoryId] ?: 0L,
+              baseLimitSantim = row.limitAmount,
+              rolloverSantim = rollover,
+              rolloverEnabled = row.rolloverEnabled,
             )
           }
           .sortedByDescending { it.ratio }
+
+      val monthlyReport =
+        MonthlyReportCalculator.build(
+          transactions = records,
+          currentPeriod = period,
+          previousPeriod = prevPeriod,
+          categoryNames = categories.associate { it.id to it.name },
+          counterpartiesByTxId = transactions.associate { it.id to it.counterparty },
+          feesCategoryId = feesCategoryId,
+        )
 
       val sixMonth = BudgetCalculator.cashFlowSeries(records, now, settings.paydayStartDay, count = 6)
 
@@ -245,8 +305,10 @@ class LedgerViewModel(
         currentPeriodSpendingByCategory = spendByCat,
         currentPeriodIncomeByCategory = incomeByCat,
         currentPeriod = period,
+        daysRemainingInPeriod = daysLeft,
         overallBudget = overallProgress,
         categoryBudgets = categoryProgress,
+        monthlyReport = monthlyReport,
         sixMonthSeries = sixMonth,
         plans = plans,
         inboxItems = inboxItems,
@@ -285,8 +347,10 @@ class LedgerViewModel(
         currentPeriodSpendingByCategory = derived.currentPeriodSpendingByCategory,
         currentPeriodIncomeByCategory = derived.currentPeriodIncomeByCategory,
         currentPeriod = derived.currentPeriod,
+        daysRemainingInPeriod = derived.daysRemainingInPeriod,
         overallBudget = derived.overallBudget,
         categoryBudgets = derived.categoryBudgets,
+        monthlyReport = derived.monthlyReport,
         sixMonthSeries = derived.sixMonthSeries,
         activeBills = derived.plans.bills,
         activeGoals = derived.plans.goals,
@@ -334,7 +398,12 @@ class LedgerViewModel(
     openingBalance: Long,
     senderIdsRaw: String,
     archived: Boolean = false,
+    customTypeLabel: String? = null,
+    iconKey: String? = null,
+    colorHex: Long? = null,
   ): LedgerResult<Long> {
+    val cleanCustomType =
+      customTypeLabel?.trim()?.replace(Regex("\\s+"), " ")?.takeIf { it.isNotEmpty() }?.take(32)
     val result =
       repository.saveAccount(
         id = id,
@@ -343,11 +412,36 @@ class LedgerViewModel(
         openingBalance = openingBalance,
         senderIdsRaw = senderIdsRaw,
         archived = archived,
+        customTypeLabel = cleanCustomType,
+        iconKey = iconKey,
+        colorHex = colorHex,
       )
     if (result is LedgerResult.Success) {
+      if (cleanCustomType != null && AccountType.entries.none { it.displayName.equals(cleanCustomType, ignoreCase = true) }) {
+        settingsDataStore.addCustomAccountType(cleanCustomType)
+      }
       _message.value = if (id == 0L) "Account added." else "Account updated."
     }
     return result
+  }
+
+  suspend fun addCustomAccountType(rawLabel: String): LedgerResult<String> {
+    val clean = rawLabel.trim().replace(Regex("\\s+"), " ").take(32)
+    if (clean.isEmpty()) return LedgerResult.Error("Enter a type name.")
+    val matchedBuiltIn = AccountType.entries.firstOrNull { it.displayName.equals(clean, ignoreCase = true) }
+    if (matchedBuiltIn != null) return LedgerResult.Success(matchedBuiltIn.displayName)
+    settingsDataStore.addCustomAccountType(clean)
+    return LedgerResult.Success(clean)
+  }
+
+  suspend fun removeCustomAccountType(label: String): LedgerResult<Unit> {
+    val inUseCount = uiState.value.accounts.count { it.customTypeLabel.equals(label, ignoreCase = true) }
+    if (inUseCount > 0) {
+      return LedgerResult.Error("\"$label\" is used by $inUseCount account${if (inUseCount == 1) "" else "s"}.")
+    }
+    settingsDataStore.removeCustomAccountType(label)
+    _message.value = "Removed \"$label\"."
+    return LedgerResult.Success(Unit)
   }
 
   fun toggleAccountArchived(account: AccountEntity) {
@@ -548,8 +642,12 @@ class LedgerViewModel(
     }
   }
 
-  suspend fun saveBudget(categoryId: Long?, limitSantim: Long): LedgerResult<Long> {
-    val result = repository.saveBudget(categoryId, limitSantim)
+  suspend fun saveBudget(
+    categoryId: Long?,
+    limitSantim: Long,
+    rolloverEnabled: Boolean = false,
+  ): LedgerResult<Long> {
+    val result = repository.saveBudget(categoryId, limitSantim, rolloverEnabled)
     if (result is LedgerResult.Success) {
       _message.value = if (categoryId == null) "Overall monthly budget saved." else "Category budget saved."
       checkBudgetAlertsNow()
@@ -563,6 +661,50 @@ class LedgerViewModel(
       _message.value = "Budget removed."
     }
   }
+
+  fun setCalendarMode(mode: CalendarMode) {
+    viewModelScope.launch {
+      DateFormatHelper.calendarMode = mode
+      settingsDataStore.setCalendarMode(mode)
+    }
+  }
+
+  fun setAppLanguage(language: AppLanguage) {
+    viewModelScope.launch {
+      DateFormatHelper.appLanguage = language
+      settingsDataStore.setAppLanguage(language)
+    }
+  }
+
+  fun toggleAllBalances() {
+    viewModelScope.launch {
+      settingsDataStore.toggleAllBalances()
+    }
+  }
+
+  fun toggleAccountBalanceVisibility(accountId: Long) {
+    viewModelScope.launch {
+      settingsDataStore.toggleAccountBalanceVisibility(accountId)
+    }
+  }
+
+  suspend fun generateMonthlyReportPdf(): LedgerResult<ByteArray> =
+    withContext(Dispatchers.Default) {
+      val state = uiState.value
+      val report = state.monthlyReport ?: return@withContext LedgerResult.Error("No report data available yet.")
+      try {
+        val bytes =
+          MonthlyReportPdfGenerator.generatePdfBytes(
+            report = report,
+            accounts = state.accounts,
+            accountBalances = state.accountBalances,
+            totalBalance = state.totalBalance,
+          )
+        LedgerResult.Success(bytes)
+      } catch (e: Exception) {
+        LedgerResult.Error(e.message ?: "Failed to create PDF report.")
+      }
+    }
 
   fun setAppLockEnabled(enabled: Boolean) {
     viewModelScope.launch {

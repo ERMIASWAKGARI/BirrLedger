@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">BirrLedger</string>
+    <string name="nav_home">Mana</string>
+    <string name="nav_transactions">Seenaa</string>
+    <string name="nav_budget">Baajata</string>
+    <string name="nav_plans">Karoora</string>
+    <string name="nav_more">Dabalata</string>
+    <string name="quick_add_entry">Galmee</string>
+    <string name="lock_title">BirrLedger Cufameera</string>
+    <string name="lock_subtitle">Herrega keessan arguuf quba, fuula ykn PIN fayyadamaa.</string>
+    <string name="lock_button">Bani</string>
+</resources>

@@ -85,6 +85,17 @@ enum class ThemeMode(val displayName: String) {
   DARK("Dark"),
 }
 
+enum class CalendarMode(val displayName: String) {
+  GREGORIAN("Gregorian"),
+  ETHIOPIAN("Ethiopian"),
+}
+
+enum class AppLanguage(val displayName: String, val localeTag: String) {
+  EN("English", "en"),
+  AM("አማርኛ", "am"),
+  OM("Afaan Oromoo", "om"),
+}
+
 data class AccountSnapshot(
   val id: Long,
   val openingBalance: Long,

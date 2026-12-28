@@ -36,6 +36,8 @@ import androidx.compose.ui.unit.sp
 import com.example.domain.ledger.MonthlyCashFlowPoint
 import com.example.domain.money.MoneyMath
 import com.example.ui.theme.LocalLedgerColors
+import com.example.ui.util.AppStrings
+import com.example.ui.util.LocalAppLanguage
 
 data class CategorySlice(
   val name: String,
@@ -206,11 +208,13 @@ fun SixMonthIncomeExpenseChart(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier.padding(end = 12.dp),
       ) {
-        LegendDot(color = ledgerColors.income, label = "Income")
-        LegendDot(color = ledgerColors.expense, label = "Spending")
+        val lang = LocalAppLanguage.current
+        LegendDot(color = ledgerColors.income, label = AppStrings.income(lang))
+        LegendDot(color = ledgerColors.expense, label = AppStrings.spending(lang))
       }
+      val lang = LocalAppLanguage.current
       Text(
-        text = "Peak ${MoneyMath.formatEtb(maxValue, includeCurrency = false)}",
+        text = "${AppStrings.tr(lang, "Peak", "ከፍተኛ", "Olaanaa")} ${MoneyMath.formatEtb(maxValue, includeCurrency = false)}",
         style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
@@ -267,7 +271,7 @@ fun SixMonthIncomeExpenseChart(
     Row(modifier = Modifier.fillMaxWidth()) {
       points.forEach { pt ->
         Text(
-          text = pt.period.shortLabel,
+          text = com.example.ui.util.DateFormatHelper.formatPeriodShort(pt.period),
           style = MaterialTheme.typography.labelSmall,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
           modifier = Modifier.weight(1f),

@@ -48,6 +48,8 @@ import com.example.domain.model.Frequency
 import com.example.domain.money.MoneyMath
 import com.example.domain.schedule.RecurrenceCalculator
 import com.example.ui.components.MoneyField
+import com.example.ui.util.AppStrings
+import com.example.ui.util.LocalAppLanguage
 import kotlinx.coroutines.launch
 
 @Composable
@@ -59,6 +61,7 @@ fun BillEditorDialog(
   onDelete: (BillEntity) -> Unit,
   onDismiss: () -> Unit,
 ) {
+  val lang = LocalAppLanguage.current
   val scope = rememberCoroutineScope()
   val expenseCats = remember(categories) { categories.filter { it.kind == CategoryKind.EXPENSE && !it.archived } }
   var name by remember { mutableStateOf(existing?.name.orEmpty()) }
@@ -71,18 +74,29 @@ fun BillEditorDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(if (existing == null) "Add Bill" else "Edit Bill") },
+    title = {
+      Text(
+        if (existing == null) AppStrings.tr(lang, "Add Bill", "ሂሳብ ጨምር", "Kaffaltii Dabali")
+        else AppStrings.tr(lang, "Edit Bill", "ሂሳብ አርትዕ", "Kaffaltii Gulaali")
+      )
+    },
     text = {
       Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        MoneyField(value = amountText, onValueChange = { amountText = it }, label = "Amount")
-        SimpleDropdown("Frequency", Frequency.entries.map { it to it.displayName }, frequency) { frequency = it }
-        OutlinedTextField(value = nextDue, onValueChange = { nextDue = it }, label = { Text("Next Due Date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(AppStrings.name(lang)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        MoneyField(value = amountText, onValueChange = { amountText = it }, label = AppStrings.amount(lang))
+        SimpleDropdown(AppStrings.tr(lang, "Frequency", "ድግግሞሽ", "Irra-deebii"), Frequency.entries.map { it to AppStrings.frequency(it, lang) }, frequency) { frequency = it }
+        OutlinedTextField(
+          value = nextDue,
+          onValueChange = { nextDue = it },
+          label = { Text(AppStrings.tr(lang, "Next Due Date (YYYY-MM-DD)", "ቀጣይ መክፈያ ቀን (YYYY-MM-DD)", "Guyyaa Itti Aanu (YYYY-MM-DD)")) },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
         if (accounts.isNotEmpty()) {
-          SimpleDropdown("Default Account", accounts.map { it.id to it.name }, accountId) { accountId = it }
+          SimpleDropdown(AppStrings.tr(lang, "Default Account", "ነባሪ ሂሳብ", "Herrega Durtoo"), accounts.map { it.id to it.name }, accountId) { accountId = it }
         }
         if (expenseCats.isNotEmpty()) {
-          SimpleDropdown("Category", expenseCats.map { it.id to it.name }, categoryId) { categoryId = it }
+          SimpleDropdown(AppStrings.category(lang), expenseCats.map { it.id to it.name }, categoryId) { categoryId = it }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
       }
@@ -90,19 +104,19 @@ fun BillEditorDialog(
     confirmButton = {
       Button(onClick = {
         val santim = MoneyMath.parseEtbToSantim(amountText)
-        if (santim == null || santim <= 0L) error = "Enter a valid amount."
+        if (santim == null || santim <= 0L) error = AppStrings.tr(lang, "Enter a valid amount.", "ትክክለኛ መጠን ያስገቡ።", "Hanga sirrii galchi.")
         else scope.launch {
           val res = onSave(existing?.id ?: 0L, name, santim, frequency, nextDue, accountId, categoryId)
           if (res is LedgerResult.Success) onDismiss() else if (res is LedgerResult.Error) error = res.message
         }
-      }) { Text("Save") }
+      }) { Text(AppStrings.save(lang)) }
     },
     dismissButton = {
       Row {
         if (existing != null) {
-          TextButton(onClick = { onDelete(existing); onDismiss() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Delete") }
+          TextButton(onClick = { onDelete(existing); onDismiss() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(AppStrings.delete(lang)) }
         }
-        TextButton(onClick = onDismiss) { Text("Cancel") }
+        TextButton(onClick = onDismiss) { Text(AppStrings.cancel(lang)) }
       }
     },
   )
@@ -115,6 +129,7 @@ fun MarkBillPaidDialog(
   onPay: suspend (Long, Long, Long, Long, String?) -> LedgerResult<Long>,
   onDismiss: () -> Unit,
 ) {
+  val lang = LocalAppLanguage.current
   val scope = rememberCoroutineScope()
   var accountId by remember { mutableStateOf(bill.accountId ?: accounts.firstOrNull()?.id) }
   var amountText by remember { mutableStateOf(MoneyMath.santimToInputString(bill.amount)) }
@@ -124,18 +139,27 @@ fun MarkBillPaidDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Mark \"${bill.name}\" Paid") },
+    title = { Text(AppStrings.tr(lang, "Mark \"${bill.name}\" Paid", "\"${bill.name}\" ተከፍሏል", "\"${bill.name}\" Kaffalame")) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Creates one Expense transaction and advances due date to ${RecurrenceCalculator.advanceDate(bill.nextDueDate, bill.frequency)}.", style = MaterialTheme.typography.bodySmall)
+        val nextDate = RecurrenceCalculator.advanceDate(bill.nextDueDate, bill.frequency)
+        Text(
+          AppStrings.tr(
+            lang,
+            "Creates one Expense transaction and advances due date to $nextDate.",
+            "አንድ የወጪ ግብይት ይመዘግባል እና የመክፈያ ቀኑን ወደ $nextDate ያስተላልፋል።",
+            "Baasii tokko galmeessee guyyaa kaffaltii gara $nextDate tti dabarsa.",
+          ),
+          style = MaterialTheme.typography.bodySmall,
+        )
         if (accounts.isNotEmpty()) {
-          SimpleDropdown("Paid From", accounts.map { it.id to it.name }, accountId) { accountId = it }
+          SimpleDropdown(AppStrings.tr(lang, "Paid From", "የተከፈለው ከ", "Irraa Kaffalame"), accounts.map { it.id to it.name }, accountId) { accountId = it }
         } else {
-          Text("Create an account first.", color = MaterialTheme.colorScheme.error)
+          Text(AppStrings.tr(lang, "Create an account first.", "መጀመሪያ ሂሳብ ይፍጠሩ።", "Dura herrega uumi."), color = MaterialTheme.colorScheme.error)
         }
-        MoneyField(value = amountText, onValueChange = { amountText = it }, label = "Amount")
-        MoneyField(value = feeText, onValueChange = { feeText = it }, label = "Fee (optional)")
-        OutlinedTextField(value = ref, onValueChange = { ref = it }, label = { Text("Reference (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        MoneyField(value = amountText, onValueChange = { amountText = it }, label = AppStrings.amount(lang))
+        MoneyField(value = feeText, onValueChange = { feeText = it }, label = AppStrings.feeOptional(lang))
+        OutlinedTextField(value = ref, onValueChange = { ref = it }, label = { Text(AppStrings.refOptional(lang)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
       }
     },
@@ -145,17 +169,17 @@ fun MarkBillPaidDialog(
         val amt = MoneyMath.parseEtbToSantim(amountText)
         val fee = if (feeText.isBlank()) 0L else MoneyMath.parseEtbToSantim(feeText)
         when {
-          acc == null -> error = "Add an account first."
-          amt == null || amt <= 0L -> error = "Enter a valid amount."
-          fee == null || fee < 0L -> error = "Enter a valid fee."
+          acc == null -> error = AppStrings.tr(lang, "Add an account first.", "መጀመሪያ ሂሳብ ይጨምሩ።", "Dura herrega dabali.")
+          amt == null || amt <= 0L -> error = AppStrings.tr(lang, "Enter a valid amount.", "ትክክለኛ መጠን ያስገቡ።", "Hanga sirrii galchi.")
+          fee == null || fee < 0L -> error = AppStrings.tr(lang, "Enter a valid fee.", "ትክክለኛ ክፍያ ያስገቡ።", "Kaffaltii sirrii galchi.")
           else -> scope.launch {
             val res = onPay(bill.id, acc, amt, fee, ref.ifBlank { null })
             if (res is LedgerResult.Success) onDismiss() else if (res is LedgerResult.Error) error = res.message
           }
         }
-      }) { Text("Confirm Paid") }
+      }) { Text(AppStrings.tr(lang, "Confirm Paid", "ክፍያ አረጋግጥ", "Kaffaltii Mirkaneessi")) }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(AppStrings.cancel(lang)) } },
   )
 }
 
@@ -166,6 +190,7 @@ fun GoalEditorDialog(
   onDelete: (SavingsGoalEntity) -> Unit,
   onDismiss: () -> Unit,
 ) {
+  val lang = LocalAppLanguage.current
   val scope = rememberCoroutineScope()
   var name by remember { mutableStateOf(existing?.name.orEmpty()) }
   var targetText by remember { mutableStateOf(existing?.let { MoneyMath.santimToInputString(it.targetAmount) }.orEmpty()) }
@@ -174,31 +199,42 @@ fun GoalEditorDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(if (existing == null) "New Savings Goal" else "Edit Savings Goal") },
+    title = {
+      Text(
+        if (existing == null) AppStrings.tr(lang, "New Savings Goal", "አዲስ የቁጠባ ግብ", "Galma Qusannaa Haaraa")
+        else AppStrings.tr(lang, "Edit Savings Goal", "የቁጠባ ግብ አርትዕ", "Galma Qusannaa Gulaali")
+      )
+    },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Goal Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        MoneyField(value = targetText, onValueChange = { targetText = it }, label = "Target Amount")
-        OutlinedTextField(value = targetDate, onValueChange = { targetDate = it }, label = { Text("Target Date (YYYY-MM-DD, optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(AppStrings.tr(lang, "Goal Name", "የግብ ስም", "Maqaa Galmaa")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        MoneyField(value = targetText, onValueChange = { targetText = it }, label = AppStrings.tr(lang, "Target Amount", "ዒላማ መጠን", "Hanga Galmaa"))
+        OutlinedTextField(
+          value = targetDate,
+          onValueChange = { targetDate = it },
+          label = { Text(AppStrings.tr(lang, "Target Date (YYYY-MM-DD, optional)", "ዒላማ ቀን (YYYY-MM-DD, አማራጭ)", "Guyyaa Galmaa (YYYY-MM-DD, filannoo)")) },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
       }
     },
     confirmButton = {
       Button(onClick = {
         val target = MoneyMath.parseEtbToSantim(targetText)
-        if (target == null || target <= 0L) error = "Enter a valid target."
+        if (target == null || target <= 0L) error = AppStrings.tr(lang, "Enter a valid target.", "ትክክለኛ ዒላማ ያስገቡ።", "Galma sirrii galchi.")
         else scope.launch {
           val res = onSave(existing?.id ?: 0L, name, target, targetDate.ifBlank { null })
           if (res is LedgerResult.Success) onDismiss() else if (res is LedgerResult.Error) error = res.message
         }
-      }) { Text("Save") }
+      }) { Text(AppStrings.save(lang)) }
     },
     dismissButton = {
       Row {
         if (existing != null) {
-          TextButton(onClick = { onDelete(existing); onDismiss() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Delete") }
+          TextButton(onClick = { onDelete(existing); onDismiss() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(AppStrings.delete(lang)) }
         }
-        TextButton(onClick = onDismiss) { Text("Cancel") }
+        TextButton(onClick = onDismiss) { Text(AppStrings.cancel(lang)) }
       }
     },
   )
@@ -211,6 +247,7 @@ fun GoalContributionDialog(
   onContribute: suspend (Long, Long, String?, Long?, Long?, Long) -> LedgerResult<Long>,
   onDismiss: () -> Unit,
 ) {
+  val lang = LocalAppLanguage.current
   val scope = rememberCoroutineScope()
   var amountText by remember { mutableStateOf("") }
   var note by remember { mutableStateOf("") }
@@ -221,19 +258,19 @@ fun GoalContributionDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Add to \"${goal.name}\"") },
+    title = { Text(AppStrings.tr(lang, "Add to \"${goal.name}\"", "ወደ \"${goal.name}\" ጨምር", "Gara \"${goal.name}\" Dabali")) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        MoneyField(value = amountText, onValueChange = { amountText = it }, label = "Amount")
-        OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Note (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        MoneyField(value = amountText, onValueChange = { amountText = it }, label = AppStrings.amount(lang))
+        OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text(AppStrings.noteOptional(lang)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         if (accounts.size >= 2) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = recordTransfer, onCheckedChange = { recordTransfer = it })
-            Text("Also transfer between accounts", style = MaterialTheme.typography.bodySmall)
+            Text(AppStrings.tr(lang, "Also transfer between accounts", "በሂሳቦች መካከልም አስተላልፍ", "Herregota gidduuttis dabarsi"), style = MaterialTheme.typography.bodySmall)
           }
           if (recordTransfer) {
-            SimpleDropdown("From", accounts.map { it.id to it.name }, fromId) { fromId = it }
-            SimpleDropdown("To", accounts.filter { it.id != fromId }.map { it.id to it.name }, toId) { toId = it }
+            SimpleDropdown(AppStrings.tr(lang, "From", "ከ", "Irraa"), accounts.map { it.id to it.name }, fromId) { fromId = it }
+            SimpleDropdown(AppStrings.tr(lang, "To", "ወደ", "Gara"), accounts.filter { it.id != fromId }.map { it.id to it.name }, toId) { toId = it }
           }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -242,7 +279,7 @@ fun GoalContributionDialog(
     confirmButton = {
       Button(onClick = {
         val amt = MoneyMath.parseEtbToSantim(amountText)
-        if (amt == null || amt <= 0L) error = "Enter a valid amount."
+        if (amt == null || amt <= 0L) error = AppStrings.tr(lang, "Enter a valid amount.", "ትክክለኛ መጠን ያስገቡ።", "Hanga sirrii galchi.")
         else scope.launch {
           val res =
             onContribute(
@@ -255,9 +292,9 @@ fun GoalContributionDialog(
             )
           if (res is LedgerResult.Success) onDismiss() else if (res is LedgerResult.Error) error = res.message
         }
-      }) { Text("Save") }
+      }) { Text(AppStrings.save(lang)) }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(AppStrings.cancel(lang)) } },
   )
 }
 
@@ -269,6 +306,7 @@ fun EqubEditorDialog(
   onDelete: (EqubEntity) -> Unit,
   onDismiss: () -> Unit,
 ) {
+  val lang = LocalAppLanguage.current
   val scope = rememberCoroutineScope()
   var name by remember { mutableStateOf(existing?.name.orEmpty()) }
   var contribText by remember { mutableStateOf(existing?.let { MoneyMath.santimToInputString(it.contributionAmount) }.orEmpty()) }
@@ -281,31 +319,46 @@ fun EqubEditorDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(if (existing == null) "Add Equb" else "Edit Equb") },
+    title = {
+      Text(
+        if (existing == null) AppStrings.tr(lang, "Add Equb", "እቁብ ጨምር", "Iqqubii Dabali")
+        else AppStrings.tr(lang, "Edit Equb", "እቁብ አርትዕ", "Iqqubii Gulaali")
+      )
+    },
     text = {
       Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text("Equb Name") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        MoneyField(value = contribText, onValueChange = { contribText = it }, label = "Contribution per round")
-        SimpleDropdown("Frequency", listOf(Frequency.WEEKLY, Frequency.BIWEEKLY, Frequency.MONTHLY).map { it to it.displayName }, frequency) { frequency = it }
+        OutlinedTextField(value = name, onValueChange = { name = it }, label = { Text(AppStrings.tr(lang, "Equb Name", "የእቁብ ስም", "Maqaa Iqqubii")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        MoneyField(value = contribText, onValueChange = { contribText = it }, label = AppStrings.tr(lang, "Contribution per round", "በአንድ ዙር የሚከፈል", "Gumaacha marsaa tokkoo"))
+        SimpleDropdown(
+          AppStrings.tr(lang, "Frequency", "ድግግሞሽ", "Irra-deebii"),
+          listOf(Frequency.WEEKLY, Frequency.BIWEEKLY, Frequency.MONTHLY).map { it to AppStrings.frequency(it, lang) },
+          frequency,
+        ) { frequency = it }
         Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
           OutlinedTextField(
             value = membersText,
             onValueChange = { membersText = it.filter(Char::isDigit) },
-            label = { Text("Members") },
+            label = { Text(AppStrings.tr(lang, "Members", "አባላት", "Miseensota")) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.weight(1f),
           )
           OutlinedTextField(
             value = myRoundText,
             onValueChange = { myRoundText = it.filter(Char::isDigit) },
-            label = { Text("My Round") },
+            label = { Text(AppStrings.tr(lang, "My Round", "የእኔ ዙር", "Marsaa Koo")) },
             keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
             modifier = Modifier.weight(1f),
           )
         }
-        OutlinedTextField(value = startDate, onValueChange = { startDate = it }, label = { Text("Start Date (YYYY-MM-DD)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+          value = startDate,
+          onValueChange = { startDate = it },
+          label = { Text(AppStrings.tr(lang, "Start Date (YYYY-MM-DD)", "መጀመሪያ ቀን (YYYY-MM-DD)", "Guyyaa Jalqabaa (YYYY-MM-DD)")) },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
         if (accounts.isNotEmpty()) {
-          SimpleDropdown("Default Account", accounts.map { it.id to it.name }, accountId) { accountId = it }
+          SimpleDropdown(AppStrings.tr(lang, "Default Account", "ነባሪ ሂሳብ", "Herrega Durtoo"), accounts.map { it.id to it.name }, accountId) { accountId = it }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
       }
@@ -316,22 +369,22 @@ fun EqubEditorDialog(
         val members = membersText.toIntOrNull()
         val myRound = myRoundText.toIntOrNull()
         when {
-          contrib == null || contrib <= 0L -> error = "Enter a valid contribution."
-          members == null || members < 2 -> error = "At least 2 members required."
-          myRound == null || myRound !in 1..members -> error = "My round must be 1..$members."
+          contrib == null || contrib <= 0L -> error = AppStrings.tr(lang, "Enter a valid contribution.", "ትክክለኛ መጠን ያስገቡ።", "Gumaacha sirrii galchi.")
+          members == null || members < 2 -> error = AppStrings.tr(lang, "At least 2 members required.", "ቢያንስ 2 አባላት ያስፈልጋሉ።", "Yoo xiqqaate miseensonni 2 barbaachisu.")
+          myRound == null || myRound !in 1..members -> error = AppStrings.tr(lang, "My round must be 1..$members.", "የእኔ ዙር ከ1..$members መሆን አለበት።", "Marsaan koo 1..$members ta'uu qaba.")
           else -> scope.launch {
             val res = onSave(existing?.id ?: 0L, name, contrib, frequency, members, startDate, myRound, accountId)
             if (res is LedgerResult.Success) onDismiss() else if (res is LedgerResult.Error) error = res.message
           }
         }
-      }) { Text("Save") }
+      }) { Text(AppStrings.save(lang)) }
     },
     dismissButton = {
       Row {
         if (existing != null) {
-          TextButton(onClick = { onDelete(existing); onDismiss() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Delete") }
+          TextButton(onClick = { onDelete(existing); onDismiss() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(AppStrings.delete(lang)) }
         }
-        TextButton(onClick = onDismiss) { Text("Cancel") }
+        TextButton(onClick = onDismiss) { Text(AppStrings.cancel(lang)) }
       }
     },
   )
@@ -346,6 +399,7 @@ fun EqubPaymentDialog(
   onRecord: suspend (Long, Int, EqubPaymentKind, Long, Long, Long, String?) -> LedgerResult<Long>,
   onDismiss: () -> Unit,
 ) {
+  val lang = LocalAppLanguage.current
   val scope = rememberCoroutineScope()
   val defaultAmount =
     if (kind == EqubPaymentKind.CONTRIBUTION) equb.contributionAmount
@@ -359,24 +413,30 @@ fun EqubPaymentDialog(
   AlertDialog(
     onDismissRequest = onDismiss,
     title = {
-      Text(if (kind == EqubPaymentKind.CONTRIBUTION) "Pay Round $roundNumber" else "Record Equb Payout")
+      Text(
+        if (kind == EqubPaymentKind.CONTRIBUTION) AppStrings.tr(lang, "Pay Round $roundNumber", "ዙር $roundNumber ክፈል", "Marsaa $roundNumber Kaffali")
+        else AppStrings.tr(lang, "Record Equb Payout", "የእቁብ እጣ መዝግብ", "Kaffaltii Iqqubii Galmeessi")
+      )
     },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Text(
           text =
-            if (kind == EqubPaymentKind.CONTRIBUTION) "Counted as savings, not spending. Fees count under Fees."
-            else "Adds to account balance. Not counted as income.",
+            if (kind == EqubPaymentKind.CONTRIBUTION) {
+              AppStrings.tr(lang, "Counted as savings, not spending. Fees count under Fees.", "እንደ ቁጠባ ይቆጠራል፣ እንደ ወጪ አይደለም። ክፍያዎች በክፍያዎች ምድብ ይመዘገባሉ።", "Akka qusannaatti malee akka baasiitti hin lakkaa'amu. Kaffaltiin gara Kaffaltii gala.")
+            } else {
+              AppStrings.tr(lang, "Adds to account balance. Not counted as income.", "ወደ ሂሳብ ቀሪ ይጨመራል። እንደ ገቢ አይቆጠርም።", "Haftee herregaatti dabalama. Akka galiitti hin lakkaa'amu.")
+            },
           style = MaterialTheme.typography.bodySmall,
         )
         if (accounts.isNotEmpty()) {
-          SimpleDropdown("Account", accounts.map { it.id to it.name }, accountId) { accountId = it }
+          SimpleDropdown(AppStrings.account(lang), accounts.map { it.id to it.name }, accountId) { accountId = it }
         } else {
-          Text("Add an account first.", color = MaterialTheme.colorScheme.error)
+          Text(AppStrings.tr(lang, "Add an account first.", "መጀመሪያ ሂሳብ ይጨምሩ።", "Dura herrega dabali."), color = MaterialTheme.colorScheme.error)
         }
-        MoneyField(value = amountText, onValueChange = { amountText = it }, label = "Amount")
-        MoneyField(value = feeText, onValueChange = { feeText = it }, label = "Fee (optional)")
-        OutlinedTextField(value = ref, onValueChange = { ref = it }, label = { Text("Reference (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        MoneyField(value = amountText, onValueChange = { amountText = it }, label = AppStrings.amount(lang))
+        MoneyField(value = feeText, onValueChange = { feeText = it }, label = AppStrings.feeOptional(lang))
+        OutlinedTextField(value = ref, onValueChange = { ref = it }, label = { Text(AppStrings.refOptional(lang)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
       }
     },
@@ -386,17 +446,17 @@ fun EqubPaymentDialog(
         val amt = MoneyMath.parseEtbToSantim(amountText)
         val fee = if (feeText.isBlank()) 0L else MoneyMath.parseEtbToSantim(feeText)
         when {
-          acc == null -> error = "Add an account first."
-          amt == null || amt <= 0L -> error = "Enter a valid amount."
-          fee == null || fee < 0L -> error = "Enter a valid fee."
+          acc == null -> error = AppStrings.tr(lang, "Add an account first.", "መጀመሪያ ሂሳብ ይጨምሩ።", "Dura herrega dabali.")
+          amt == null || amt <= 0L -> error = AppStrings.tr(lang, "Enter a valid amount.", "ትክክለኛ መጠን ያስገቡ።", "Hanga sirrii galchi.")
+          fee == null || fee < 0L -> error = AppStrings.tr(lang, "Enter a valid fee.", "ትክክለኛ ክፍያ ያስገቡ።", "Kaffaltii sirrii galchi.")
           else -> scope.launch {
             val res = onRecord(equb.id, roundNumber, kind, acc, amt, fee, ref.ifBlank { null })
             if (res is LedgerResult.Success) onDismiss() else if (res is LedgerResult.Error) error = res.message
           }
         }
-      }) { Text("Confirm") }
+      }) { Text(AppStrings.confirm(lang)) }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(AppStrings.cancel(lang)) } },
   )
 }
 
@@ -409,6 +469,7 @@ fun DebtEditorDialog(
   onDelete: (DebtEntity) -> Unit,
   onDismiss: () -> Unit,
 ) {
+  val lang = LocalAppLanguage.current
   val scope = rememberCoroutineScope()
   var person by remember { mutableStateOf(existing?.person.orEmpty()) }
   var direction by remember { mutableStateOf(existing?.direction ?: DebtDirection.LENT) }
@@ -421,7 +482,12 @@ fun DebtEditorDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text(if (existing == null) "Add Debt" else "Edit Debt") },
+    title = {
+      Text(
+        if (existing == null) AppStrings.tr(lang, "Add Debt", "ብድር ጨምር", "Liqii Dabali")
+        else AppStrings.tr(lang, "Edit Debt", "ብድር አርትዕ", "Liqii Gulaali")
+      )
+    },
     text = {
       Column(Modifier.verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         if (existing == null) {
@@ -432,23 +498,35 @@ fun DebtEditorDialog(
                 onClick = { direction = dir },
                 shape = SegmentedButtonDefaults.itemShape(idx, DebtDirection.entries.size),
                 modifier = Modifier.heightIn(min = 48.dp),
-              ) { Text(if (dir == DebtDirection.LENT) "I Lent" else "I Borrowed") }
+              ) {
+                Text(
+                  if (dir == DebtDirection.LENT) AppStrings.tr(lang, "I Lent", "ሰጥቻለሁ", "Liqeesseera")
+                  else AppStrings.tr(lang, "I Borrowed", "ተበድሬያለሁ", "Liqeeffadheera"),
+                  maxLines = 1,
+                )
+              }
             }
           }
         }
-        OutlinedTextField(value = person, onValueChange = { person = it }, label = { Text("Person") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = person, onValueChange = { person = it }, label = { Text(AppStrings.tr(lang, "Person", "ሰው", "Nama")) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         if (existing == null) {
-          MoneyField(value = amountText, onValueChange = { amountText = it }, label = "Principal Amount")
+          MoneyField(value = amountText, onValueChange = { amountText = it }, label = AppStrings.tr(lang, "Principal Amount", "ዋና መጠን", "Hanga Liqii"))
         }
-        OutlinedTextField(value = dueDate, onValueChange = { dueDate = it }, label = { Text("Due Date (YYYY-MM-DD, optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Note (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(
+          value = dueDate,
+          onValueChange = { dueDate = it },
+          label = { Text(AppStrings.tr(lang, "Due Date (YYYY-MM-DD, optional)", "መክፈያ ቀን (YYYY-MM-DD, አማራጭ)", "Guyyaa Kaffaltii (YYYY-MM-DD, filannoo)")) },
+          singleLine = true,
+          modifier = Modifier.fillMaxWidth(),
+        )
+        OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text(AppStrings.noteOptional(lang)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         if (existing == null && accounts.isNotEmpty()) {
           Row(verticalAlignment = Alignment.CenterVertically) {
             Checkbox(checked = createTx, onCheckedChange = { createTx = it })
-            Text("Also update account balance now", style = MaterialTheme.typography.bodySmall)
+            Text(AppStrings.tr(lang, "Also update account balance now", "የሂሳብ ቀሪውንም አሁን አዘምን", "Haftee herregaas amma haaromsi"), style = MaterialTheme.typography.bodySmall)
           }
           if (createTx) {
-            SimpleDropdown("Account", accounts.map { it.id to it.name }, accountId) { accountId = it }
+            SimpleDropdown(AppStrings.account(lang), accounts.map { it.id to it.name }, accountId) { accountId = it }
           }
         }
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
@@ -457,19 +535,19 @@ fun DebtEditorDialog(
     confirmButton = {
       Button(onClick = {
         val amt = if (existing != null) existing.principalAmount else MoneyMath.parseEtbToSantim(amountText)
-        if (amt == null || amt <= 0L) error = "Enter a valid amount."
+        if (amt == null || amt <= 0L) error = AppStrings.tr(lang, "Enter a valid amount.", "ትክክለኛ መጠን ያስገቡ።", "Hanga sirrii galchi.")
         else scope.launch {
           val res = onSave(existing?.id ?: 0L, person, direction, amt, dueDate.ifBlank { null }, note.ifBlank { null }, accountId, createTx)
           if (res is LedgerResult.Success) onDismiss() else if (res is LedgerResult.Error) error = res.message
         }
-      }) { Text("Save") }
+      }) { Text(AppStrings.save(lang)) }
     },
     dismissButton = {
       Row {
         if (existing != null) {
-          TextButton(onClick = { onDelete(existing); onDismiss() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text("Delete") }
+          TextButton(onClick = { onDelete(existing); onDismiss() }, colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error)) { Text(AppStrings.delete(lang)) }
         }
-        TextButton(onClick = onDismiss) { Text("Cancel") }
+        TextButton(onClick = onDismiss) { Text(AppStrings.cancel(lang)) }
       }
     },
   )
@@ -483,6 +561,7 @@ fun DebtRepaymentDialog(
   onRepay: suspend (Long, Long, Long, Long, String?, String?) -> LedgerResult<Long>,
   onDismiss: () -> Unit,
 ) {
+  val lang = LocalAppLanguage.current
   val scope = rememberCoroutineScope()
   var accountId by remember { mutableStateOf(accounts.firstOrNull()?.id) }
   var amountText by remember { mutableStateOf(MoneyMath.santimToInputString(remainingSantim)) }
@@ -493,19 +572,27 @@ fun DebtRepaymentDialog(
 
   AlertDialog(
     onDismissRequest = onDismiss,
-    title = { Text("Repayment: ${debt.person}") },
+    title = { Text(AppStrings.tr(lang, "Repayment: ${debt.person}", "ብድር ክፍያ: ${debt.person}", "Kaffaltii Liqii: ${debt.person}")) },
     text = {
       Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Text("Remaining: ${MoneyMath.formatEtb(remainingSantim)}. Changes balance without affecting income or spending.", style = MaterialTheme.typography.bodySmall)
+        Text(
+          AppStrings.tr(
+            lang,
+            "Remaining: ${MoneyMath.formatEtb(remainingSantim)}. Changes balance without affecting income or spending.",
+            "የቀረ: ${MoneyMath.formatEtb(remainingSantim)}። ገቢ ወይም ወጪን ሳይነካ ቀሪውን ያዘምናል።",
+            "Kan hafe: ${MoneyMath.formatEtb(remainingSantim)}. Galii ykn baasii osoo hin tuqin haftee jijjiira.",
+          ),
+          style = MaterialTheme.typography.bodySmall,
+        )
         if (accounts.isNotEmpty()) {
-          SimpleDropdown("Account", accounts.map { it.id to it.name }, accountId) { accountId = it }
+          SimpleDropdown(AppStrings.account(lang), accounts.map { it.id to it.name }, accountId) { accountId = it }
         } else {
-          Text("Add an account first.", color = MaterialTheme.colorScheme.error)
+          Text(AppStrings.tr(lang, "Add an account first.", "መጀመሪያ ሂሳብ ይጨምሩ።", "Dura herrega dabali."), color = MaterialTheme.colorScheme.error)
         }
-        MoneyField(value = amountText, onValueChange = { amountText = it }, label = "Repayment Amount")
-        MoneyField(value = feeText, onValueChange = { feeText = it }, label = "Fee (optional)")
-        OutlinedTextField(value = ref, onValueChange = { ref = it }, label = { Text("Reference (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-        OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text("Note (optional)") }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        MoneyField(value = amountText, onValueChange = { amountText = it }, label = AppStrings.tr(lang, "Repayment Amount", "የክፍያ መጠን", "Hanga Kaffaltii"))
+        MoneyField(value = feeText, onValueChange = { feeText = it }, label = AppStrings.feeOptional(lang))
+        OutlinedTextField(value = ref, onValueChange = { ref = it }, label = { Text(AppStrings.refOptional(lang)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
+        OutlinedTextField(value = note, onValueChange = { note = it }, label = { Text(AppStrings.noteOptional(lang)) }, singleLine = true, modifier = Modifier.fillMaxWidth())
         error?.let { Text(it, color = MaterialTheme.colorScheme.error, style = MaterialTheme.typography.bodySmall) }
       }
     },
@@ -515,17 +602,17 @@ fun DebtRepaymentDialog(
         val amt = MoneyMath.parseEtbToSantim(amountText)
         val fee = if (feeText.isBlank()) 0L else MoneyMath.parseEtbToSantim(feeText)
         when {
-          acc == null -> error = "Add an account first."
-          amt == null || amt <= 0L -> error = "Enter a valid amount."
-          fee == null || fee < 0L -> error = "Enter a valid fee."
+          acc == null -> error = AppStrings.tr(lang, "Add an account first.", "መጀመሪያ ሂሳብ ይጨምሩ።", "Dura herrega dabali.")
+          amt == null || amt <= 0L -> error = AppStrings.tr(lang, "Enter a valid amount.", "ትክክለኛ መጠን ያስገቡ።", "Hanga sirrii galchi.")
+          fee == null || fee < 0L -> error = AppStrings.tr(lang, "Enter a valid fee.", "ትክክለኛ ክፍያ ያስገቡ።", "Kaffaltii sirrii galchi.")
           else -> scope.launch {
             val res = onRepay(debt.id, acc, amt, fee, note.ifBlank { null }, ref.ifBlank { null })
             if (res is LedgerResult.Success) onDismiss() else if (res is LedgerResult.Error) error = res.message
           }
         }
-      }) { Text("Save Repayment") }
+      }) { Text(AppStrings.tr(lang, "Save Repayment", "ክፍያ አስቀምጥ", "Kaffaltii Olkaa'i")) }
     },
-    dismissButton = { TextButton(onClick = onDismiss) { Text("Cancel") } },
+    dismissButton = { TextButton(onClick = onDismiss) { Text(AppStrings.cancel(lang)) } },
   )
 }
 

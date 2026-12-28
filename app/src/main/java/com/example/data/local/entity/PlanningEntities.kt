@@ -31,6 +31,7 @@ data class BudgetEntity(
   @ColumnInfo(name = "scope_key") val scopeKey: String,
   @ColumnInfo(name = "category_id") val categoryId: Long? = null,
   @ColumnInfo(name = "limit_amount") val limitAmount: Long,
+  @ColumnInfo(name = "rollover_enabled") val rolloverEnabled: Boolean = false,
 )
 
 @Entity(

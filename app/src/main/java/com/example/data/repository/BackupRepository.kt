@@ -24,7 +24,13 @@ class BackupRepository(
       database.withTransaction {
         BackupSnapshot(
           exportedAt = System.currentTimeMillis(),
-          settings = BackupSettingsPayload(paydayStartDay = settings.paydayStartDay, themeMode = settings.themeMode),
+          settings =
+            BackupSettingsPayload(
+              paydayStartDay = settings.paydayStartDay,
+              themeMode = settings.themeMode,
+              calendarMode = settings.calendarMode,
+              appLanguage = settings.appLanguage,
+            ),
           accounts = dao.getAllAccounts(),
           categories = dao.getAllCategories(),
           transactions = dao.getAllTransactions(),
@@ -106,6 +112,8 @@ class BackupRepository(
         }
         settingsDataStore.setPaydayStartDay(snapshot.settings.paydayStartDay)
         settingsDataStore.setThemeMode(snapshot.settings.themeMode)
+        settingsDataStore.setCalendarMode(snapshot.settings.calendarMode)
+        settingsDataStore.setAppLanguage(snapshot.settings.appLanguage)
         LedgerResult.Success(Unit)
       } catch (e: Exception) {
         LedgerResult.Error("Restore rolled back safely: ${e.message ?: "database constraint error"}.")

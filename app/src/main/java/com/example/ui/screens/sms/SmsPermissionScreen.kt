@@ -55,6 +55,8 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import com.example.platform.sms.SmsPermissionHelper
 import com.example.ui.components.LedgerListRow
 import com.example.ui.theme.LocalLedgerColors
+import com.example.ui.util.AppStrings
+import com.example.ui.util.LocalAppLanguage
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -63,6 +65,7 @@ fun SmsPermissionScreen(
   onOpenPasteSms: () -> Unit,
 ) {
   BackHandler(onBack = onBack)
+  val lang = LocalAppLanguage.current
   val context = LocalContext.current
   val lifecycleOwner = LocalLifecycleOwner.current
   val ledgerColors = LocalLedgerColors.current
@@ -97,10 +100,10 @@ fun SmsPermissionScreen(
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text("SMS Capture Permission") },
+        title = { Text(AppStrings.tr(lang, "SMS Capture Permission", "የኤስኤምኤስ መሰብሰብ ፈቃድ", "Hayyama Qabiinsa SMS")) },
         navigationIcon = {
           IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = AppStrings.back(lang))
           }
         },
       )
@@ -127,11 +130,15 @@ fun SmsPermissionScreen(
               Spacer(Modifier.width(12.dp))
               Column {
                 Text(
-                  text = if (hasSmsPermission) "New SMS detection is ON" else "Optional: Detect new SMS alerts",
+                  text =
+                    if (hasSmsPermission) AppStrings.tr(lang, "New SMS detection is ON", "አዲስ ኤስኤምኤስ መለየት በርቷል", "Argamuun SMS haaraa BANAADHA")
+                    else AppStrings.tr(lang, "Optional: Detect new SMS alerts", "አማራጭ: አዲስ ኤስኤምኤስ ማሳወቂያዎችን ለይ", "Filannoo: Beeksisa SMS haaraa addaan baasi"),
                   style = MaterialTheme.typography.titleLarge,
                 )
                 Text(
-                  text = if (hasSmsPermission) "Only senders you configure are checked." else "Manual entry and Paste SMS always work without this.",
+                  text =
+                    if (hasSmsPermission) AppStrings.tr(lang, "Only senders you configure are checked.", "ያዋቀሩዋቸው ላኪዎች ብቻ ይፈተሻሉ።", "Ergitoonni ati qindeessite qofa ilaalamu.")
+                    else AppStrings.tr(lang, "Manual entry and Paste SMS always work without this.", "በእጅ መመዝገብ እና ኤስኤምኤስ መለጠፍ ያለዚህም ይሰራሉ።", "Harkaan galchuu fi SMS maxxansuun kana malees ni hojjetu."),
                   style = MaterialTheme.typography.bodySmall,
                   color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -144,7 +151,7 @@ fun SmsPermissionScreen(
                 onClick = { smsLauncher.launch(Manifest.permission.RECEIVE_SMS) },
                 modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("request_receive_sms_button"),
               ) {
-                Text("Allow New SMS Alerts")
+                Text(AppStrings.tr(lang, "Allow New SMS Alerts", "አዲስ ኤስኤምኤስ ማሳወቂያ ፍቀድ", "Beeksisa SMS Haaraa Hayyami"))
               }
               if (smsDeniedOnce) {
                 OutlinedButton(
@@ -153,7 +160,7 @@ fun SmsPermissionScreen(
                 ) {
                   Icon(Icons.Rounded.Settings, contentDescription = null, modifier = Modifier.size(18.dp))
                   Spacer(Modifier.width(8.dp))
-                  Text("Open App Settings")
+                  Text(AppStrings.tr(lang, "Open App Settings", "የመተግበሪያ ቅንብሮችን ክፈት", "Qindaa'ina App Bani"))
                 }
               }
             }
@@ -169,8 +176,10 @@ fun SmsPermissionScreen(
           ) {
             Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
               LedgerListRow(
-                title = if (hasNotifPermission) "Quiet notifications enabled" else "Quiet review notifications",
-                subtitle = "Optional. Alerts you softly when a new transaction awaits review.",
+                title =
+                  if (hasNotifPermission) AppStrings.tr(lang, "Quiet notifications enabled", "ጸጥተኛ ማሳወቂያዎች በርተዋል", "Beeksisni callisaa banaadha")
+                  else AppStrings.tr(lang, "Quiet review notifications", "ጸጥተኛ የግምገማ ማሳወቂያዎች", "Beeksisa sakatta'iinsaa callisaa"),
+                subtitle = AppStrings.tr(lang, "Optional. Alerts you softly when a new transaction awaits review.", "አማራጭ። አዲስ ግብይት ግምገማ ሲጠብቅ በለስላሳ ያሳውቅዎታል።", "Filannoo. Yeroo daldalli haaraan sakatta'iinsa eegu si beeksisa."),
                 icon = Icons.Rounded.NotificationsActive,
                 iconTint = if (hasNotifPermission) ledgerColors.income else MaterialTheme.colorScheme.secondary,
               )
@@ -179,7 +188,7 @@ fun SmsPermissionScreen(
                   onClick = { notifLauncher.launch(Manifest.permission.POST_NOTIFICATIONS) },
                   modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                 ) {
-                  Text("Allow Notifications")
+                  Text(AppStrings.tr(lang, "Allow Notifications", "ማሳወቂያዎችን ፍቀድ", "Beeksisa Hayyami"))
                 }
               }
             }
@@ -194,20 +203,20 @@ fun SmsPermissionScreen(
         ) {
           Column(modifier = Modifier.padding(vertical = 6.dp)) {
             LedgerListRow(
-              title = "No old SMS history is read",
-              subtitle = "Only checks new alerts — past messages are never read.",
+              title = AppStrings.tr(lang, "No old SMS history is read", "የድሮ ኤስኤምኤስ ታሪክ አይነበብም", "Seenaan SMS duraa hin dubbifamu"),
+              subtitle = AppStrings.tr(lang, "Only checks new alerts — past messages are never read.", "አዲስ ማሳወቂያዎችን ብቻ ይፈትሻል — ያለፉ መልዕክቶች በፍጹም አይነበቡም።", "Beeksisa haaraa qofa ilaala — ergaan darbe hin dubbifamu."),
               icon = Icons.Rounded.VisibilityOff,
               iconTint = MaterialTheme.colorScheme.primary,
             )
             LedgerListRow(
-              title = "Unknown senders are discarded",
-              subtitle = "Messages from senders you did not add are ignored immediately and never saved.",
+              title = AppStrings.tr(lang, "Unknown senders are discarded", "ያልታወቁ ላኪዎች ይጣላሉ", "Ergitoonni hin beekamne ni gatamu"),
+              subtitle = AppStrings.tr(lang, "Messages from senders you did not add are ignored immediately and never saved.", "ያላከሉዋቸው ላኪዎች መልዕክቶች ወዲያውኑ ይጣላሉ እና አይቀመጡም።", "Ergaan ergitoota hin dabalamne irraa dhufu battalumaan gatama."),
               icon = Icons.Rounded.Sms,
               iconTint = MaterialTheme.colorScheme.secondary,
             )
             LedgerListRow(
-              title = "Parsed on this device",
-              subtitle = "Text leaves your phone only if you tap Parse / Draft Template.",
+              title = AppStrings.tr(lang, "Parsed on this device", "በዚህ ስልክ ላይ ይተነተናል", "Bilbila kana irratti xiinxalama"),
+              subtitle = AppStrings.tr(lang, "Text leaves your phone only if you tap Parse / Draft Template.", "ጽሑፍ ከስልክዎ የሚወጣው Parse / Draft Template ሲነኩ ብቻ ነው።", "Barruun bilbila kee keessaa kan bahu yeroo Parse / Draft Template tuqxu qofa."),
               icon = Icons.Rounded.OfflinePin,
               iconTint = ledgerColors.income,
             )
@@ -221,9 +230,14 @@ fun SmsPermissionScreen(
           colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f)),
         ) {
           Column(modifier = Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Sideloaded app note (Android 13+)", style = MaterialTheme.typography.titleSmall)
+            Text(AppStrings.tr(lang, "Sideloaded app note (Android 13+)", "ከPlay Store ውጭ የተጫነ ማስታወሻ (Android 13+)", "Hubachiisa app alaa fe'amee (Android 13+)"), style = MaterialTheme.typography.titleSmall)
             Text(
-              text = "If Android disables the SMS toggle because the app was installed directly, open App Info → menu (⋮) → Allow restricted settings, then grant SMS permission.",
+              text = AppStrings.tr(
+                lang,
+                "If Android disables the SMS toggle because the app was installed directly, open App Info → menu (⋮) → Allow restricted settings, then grant SMS permission.",
+                "Android የኤስኤምኤስ ማብሪያውን ካቆመው፣ App Info → menu (⋮) → Allow restricted settings ይክፈቱ እና ፈቃዱን ይስጡ።",
+                "Yoo Android filannoo SMS cufe, App Info → menu (⋮) → Allow restricted settings banii hayyama kenni.",
+              ),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -231,7 +245,7 @@ fun SmsPermissionScreen(
               onClick = onOpenPasteSms,
               modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
             ) {
-              Text("Use Paste SMS Instead")
+              Text(AppStrings.tr(lang, "Use Paste SMS Instead", "በምትኩ ኤስኤምኤስ ለጥፍ ተጠቀም", "Bakka isaa SMS Maxxansi Fayyadami"))
             }
           }
         }

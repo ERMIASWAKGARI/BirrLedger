@@ -28,6 +28,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
 import com.example.ui.components.LedgerListRow
+import com.example.ui.util.AppStrings
+import com.example.ui.util.LocalAppLanguage
 import com.example.ui.viewmodel.LedgerUiState
 
 @Composable
@@ -44,6 +46,11 @@ fun MoreScreen(
   onOpenExportRestore: () -> Unit,
   modifier: Modifier = Modifier,
 ) {
+  val lang = LocalAppLanguage.current
+  val activeAccountCount = uiState.activeAccounts.size
+  val activeCategoryCount = uiState.categories.count { !it.archived }
+  val startDay = uiState.settings.paydayStartDay
+
   LazyColumn(
     modifier = modifier.fillMaxSize(),
     contentPadding = PaddingValues(top = 12.dp, bottom = 104.dp, start = 16.dp, end = 16.dp),
@@ -51,7 +58,7 @@ fun MoreScreen(
   ) {
     item {
       Text(
-        text = "More",
+        text = AppStrings.navMore(lang),
         style = MaterialTheme.typography.headlineMedium,
         modifier = Modifier.padding(horizontal = 4.dp),
       )
@@ -64,8 +71,13 @@ fun MoreScreen(
       ) {
         Column {
           LedgerListRow(
-            title = "Accounts",
-            subtitle = "${uiState.activeAccounts.size} active account(s)",
+            title = AppStrings.accounts(lang),
+            subtitle = AppStrings.tr(
+              lang,
+              "$activeAccountCount active account(s)",
+              "$activeAccountCount ንቁ ሂሳቦች",
+              "Herrega hojjetu $activeAccountCount",
+            ),
             icon = Icons.Rounded.AccountBalanceWallet,
             iconTint = MaterialTheme.colorScheme.primary,
             onClick = onOpenAccounts,
@@ -74,8 +86,13 @@ fun MoreScreen(
           )
           HorizontalDivider(Modifier.padding(start = 70.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
           LedgerListRow(
-            title = "Categories",
-            subtitle = "${uiState.categories.count { !it.archived }} categories",
+            title = AppStrings.tr(lang, "Categories", "ምድቦች", "Gosoota"),
+            subtitle = AppStrings.tr(
+              lang,
+              "$activeCategoryCount categories",
+              "$activeCategoryCount ምድቦች",
+              "Gosoota $activeCategoryCount",
+            ),
             icon = Icons.Rounded.Category,
             iconTint = MaterialTheme.colorScheme.secondary,
             onClick = onOpenCategories,
@@ -84,8 +101,13 @@ fun MoreScreen(
           )
           HorizontalDivider(Modifier.padding(start = 70.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
           LedgerListRow(
-            title = "Security & Preferences",
-            subtitle = if (uiState.settings.appLockEnabled) "Lock enabled · Day ${uiState.settings.paydayStartDay}" else "Lock off · Day ${uiState.settings.paydayStartDay}",
+            title = AppStrings.tr(lang, "Security & Preferences", "ደህንነት እና ምርጫዎች", "Nageenyaa fi Filannoo"),
+            subtitle =
+              if (uiState.settings.appLockEnabled) {
+                AppStrings.tr(lang, "Lock enabled · Day $startDay", "መቆለፊያ በርቷል · ቀን $startDay", "Cufaan banaadha · Guyyaa $startDay")
+              } else {
+                AppStrings.tr(lang, "Lock off · Day $startDay", "መቆለፊያ ጠፍቷል · ቀን $startDay", "Cufaan cufaadha · Guyyaa $startDay")
+              },
             icon = Icons.Rounded.Security,
             iconTint = MaterialTheme.colorScheme.tertiary,
             onClick = onOpenSecurity,
@@ -98,7 +120,7 @@ fun MoreScreen(
 
     item {
       Text(
-        text = "SMS Capture",
+        text = AppStrings.tr(lang, "SMS Capture", "የኤስኤምኤስ መሰብሰብ", "Qabiinsa SMS"),
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 4.dp),
@@ -112,8 +134,23 @@ fun MoreScreen(
       ) {
         Column {
           LedgerListRow(
-            title = "Review Inbox",
-            subtitle = if (uiState.pendingSmsCount > 0) "${uiState.pendingSmsCount} awaiting review" else "Confirm, edit, or ignore detected SMS",
+            title = AppStrings.tr(lang, "Review Inbox", "የገቡ መልዕክቶች ግምገማ", "Sanduuqa Sakatta'iinsaa"),
+            subtitle =
+              if (uiState.pendingSmsCount > 0) {
+                AppStrings.tr(
+                  lang,
+                  "${uiState.pendingSmsCount} awaiting review",
+                  "${uiState.pendingSmsCount} ግምገማ የሚጠብቁ",
+                  "${uiState.pendingSmsCount} sakatta'iinsa eeggachaa jira",
+                )
+              } else {
+                AppStrings.tr(
+                  lang,
+                  "Confirm, edit, or ignore detected SMS",
+                  "የተገኙ ኤስኤምኤስ ያረጋግጡ፣ ያርትዑ ወይም ይተዉ",
+                  "SMS argaman mirkaneessi, gulaali ykn dhiisi",
+                )
+              },
             icon = Icons.Rounded.Inbox,
             iconTint = MaterialTheme.colorScheme.primary,
             onClick = onOpenReviewInbox,
@@ -122,8 +159,13 @@ fun MoreScreen(
           )
           HorizontalDivider(Modifier.padding(start = 70.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
           LedgerListRow(
-            title = "SMS Formats",
-            subtitle = "${uiState.smsTemplates.size} template(s)",
+            title = AppStrings.tr(lang, "SMS Formats", "የኤስኤምኤስ ቅርጸቶች", "Bifa SMS"),
+            subtitle = AppStrings.tr(
+              lang,
+              "${uiState.smsTemplates.size} template(s)",
+              "${uiState.smsTemplates.size} ቅርጸት(ቶች)",
+              "Qajeelfama ${uiState.smsTemplates.size}",
+            ),
             icon = Icons.Rounded.Sms,
             iconTint = MaterialTheme.colorScheme.secondary,
             onClick = onOpenSmsTemplates,
@@ -132,8 +174,13 @@ fun MoreScreen(
           )
           HorizontalDivider(Modifier.padding(start = 70.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
           LedgerListRow(
-            title = "Paste SMS",
-            subtitle = "Parse copied bank or wallet messages",
+            title = AppStrings.tr(lang, "Paste SMS", "ኤስኤምኤስ ለጥፍ", "SMS Maxxansi"),
+            subtitle = AppStrings.tr(
+              lang,
+              "Parse copied bank or wallet messages",
+              "የተቀዱ የባንክ ወይም የዋሌት መልዕክቶችን ያንብቡ",
+              "Ergaalee baankii ykn borsaa garagalfaman dubbisi",
+            ),
             icon = Icons.Rounded.ContentPaste,
             iconTint = MaterialTheme.colorScheme.tertiary,
             onClick = onOpenPasteSms,
@@ -142,8 +189,13 @@ fun MoreScreen(
           )
           HorizontalDivider(Modifier.padding(start = 70.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
           LedgerListRow(
-            title = "SMS Permission",
-            subtitle = "Manage SMS alert access",
+            title = AppStrings.tr(lang, "SMS Permission", "የኤስኤምኤስ ፈቃድ", "Hayyama SMS"),
+            subtitle = AppStrings.tr(
+              lang,
+              "Manage SMS alert access",
+              "የኤስኤምኤስ ማሳወቂያ ፈቃድ ያስተዳድሩ",
+              "Hayyama beeksisa SMS bulchi",
+            ),
             icon = Icons.Rounded.Security,
             iconTint = MaterialTheme.colorScheme.primary,
             onClick = onOpenSmsPermissions,
@@ -156,7 +208,7 @@ fun MoreScreen(
 
     item {
       Text(
-        text = "Reminders & Backup",
+        text = AppStrings.tr(lang, "Reminders & Backup", "ማስታወሻዎች እና ምትኬ", "Yaadachiisaa fi Kuusaa"),
         style = MaterialTheme.typography.labelLarge,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         modifier = Modifier.padding(horizontal = 4.dp),
@@ -170,19 +222,21 @@ fun MoreScreen(
       ) {
         Column {
           LedgerListRow(
-            title = "Reminders",
-            subtitle =
-              buildString {
-                val activeCount =
-                  listOf(
-                    uiState.settings.dailyCashReminderEnabled,
-                    uiState.settings.billsEqubRemindersEnabled,
-                    uiState.settings.debtRemindersEnabled,
-                    uiState.settings.budgetAlertsEnabled,
-                  ).count { it }
-                if (activeCount == 0) append("All reminders off · Tap to configure")
-                else append("$activeCount reminder type(s) active")
-              },
+            title = AppStrings.tr(lang, "Reminders", "ማስታወሻዎች", "Yaadachiisa"),
+            subtitle = run {
+              val activeCount =
+                listOf(
+                  uiState.settings.dailyCashReminderEnabled,
+                  uiState.settings.billsEqubRemindersEnabled,
+                  uiState.settings.debtRemindersEnabled,
+                  uiState.settings.budgetAlertsEnabled,
+                ).count { it }
+              if (activeCount == 0) {
+                AppStrings.tr(lang, "All reminders off · Tap to configure", "ሁሉም ማስታወሻዎች ጠፍተዋል · ለማዋቀር ይንኩ", "Yaadachiisni hundi cufaadha · Qindaa'uuf tuqi")
+              } else {
+                AppStrings.tr(lang, "$activeCount reminder type(s) active", "$activeCount የማስታወሻ ዓይነቶች በርተዋል", "Gosa yaadachiisaa $activeCount banaadha")
+              }
+            },
             icon = Icons.Rounded.NotificationsActive,
             iconTint = MaterialTheme.colorScheme.primary,
             onClick = onOpenReminders,
@@ -191,8 +245,8 @@ fun MoreScreen(
           )
           HorizontalDivider(Modifier.padding(start = 70.dp, end = 16.dp), color = MaterialTheme.colorScheme.outlineVariant)
           LedgerListRow(
-            title = "Export & Restore",
-            subtitle = "Back up or restore your data",
+            title = AppStrings.tr(lang, "Export & Restore", "ላክ እና መልስ", "Ergi fi Deebisi"),
+            subtitle = AppStrings.tr(lang, "Back up or restore your data", "ውሂብዎን ምትኬ ያድርጉ ወይም ይመልሱ", "Daataa kee kuusi ykn deebisi"),
             icon = Icons.Rounded.Backup,
             iconTint = MaterialTheme.colorScheme.secondary,
             onClick = onOpenExportRestore,

@@ -30,8 +30,11 @@ data class MonthlyCashFlowPoint(
 
 data class BudgetProgress(
   val categoryId: Long?, // null means overall
-  val limitSantim: Long,
+  val limitSantim: Long, // effective limit (base + rollover)
   val spentSantim: Long,
+  val baseLimitSantim: Long = limitSantim,
+  val rolloverSantim: Long = 0L,
+  val rolloverEnabled: Boolean = false,
 ) {
   val remainingSantim: Long
     get() = limitSantim - spentSantim
@@ -44,6 +47,11 @@ data class BudgetProgress(
 
   val threshold: BudgetThreshold
     get() = BudgetCalculator.evaluateThreshold(spentSantim, limitSantim)
+
+  fun safeToSpendPerDay(daysRemaining: Int): Long {
+    val safeDays = daysRemaining.coerceAtLeast(1)
+    return if (remainingSantim <= 0L) 0L else remainingSantim / safeDays
+  }
 }
 
 /**
@@ -90,6 +98,51 @@ object BudgetCalculator {
 
     return buildPeriod(startYear, startMonth, safeDay, timeZone)
   }
+
+  /** Returns the budget period immediately preceding [current]. */
+  fun previousPeriod(
+    current: BudgetPeriod,
+    startDay: Int,
+    timeZone: TimeZone = TimeZone.getDefault(),
+  ): BudgetPeriod {
+    val safeDay = startDay.coerceIn(1, 31)
+    val prevYear = if (current.startMonth == Calendar.JANUARY) current.startYear - 1 else current.startYear
+    val prevMonth = if (current.startMonth == Calendar.JANUARY) Calendar.DECEMBER else current.startMonth - 1
+    return buildPeriod(prevYear, prevMonth, safeDay, timeZone)
+  }
+
+  /** Number of calendar days left in [period] including today (always >= 1). */
+  fun daysRemainingInPeriod(
+    period: BudgetPeriod,
+    nowMillis: Long,
+    timeZone: TimeZone = TimeZone.getDefault(),
+  ): Int {
+    val todayCal =
+      Calendar.getInstance(timeZone).apply {
+        timeInMillis = nowMillis
+        set(Calendar.HOUR_OF_DAY, 0)
+        set(Calendar.MINUTE, 0)
+        set(Calendar.SECOND, 0)
+        set(Calendar.MILLISECOND, 0)
+      }
+    val endMillis = period.endMillisExclusive
+    if (todayCal.timeInMillis >= endMillis) return 1
+    var days = 0
+    while (todayCal.timeInMillis < endMillis && days < 40) {
+      todayCal.add(Calendar.DAY_OF_YEAR, 1)
+      days += 1
+    }
+    return days.coerceAtLeast(1)
+  }
+
+  /** Unused budget carried over from the previous period (never negative). */
+  fun rolloverFromPrevious(
+    baseLimitSantim: Long,
+    previousSpentSantim: Long,
+    rolloverEnabled: Boolean,
+  ): Long =
+    if (!rolloverEnabled || baseLimitSantim <= 0L) 0L
+    else (baseLimitSantim - previousSpentSantim).coerceAtLeast(0L)
 
   /** Returns [count] contiguous budget periods ending with the current period (oldest first). */
   fun recentPeriods(

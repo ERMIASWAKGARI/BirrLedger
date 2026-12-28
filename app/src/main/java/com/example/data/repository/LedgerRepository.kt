@@ -89,9 +89,15 @@ class LedgerRepository(
     openingBalance: Long,
     senderIdsRaw: String,
     archived: Boolean = false,
+    customTypeLabel: String? = null,
+    iconKey: String? = null,
+    colorHex: Long? = null,
   ): LedgerResult<Long> {
     val cleanName = name.trim()
     if (cleanName.isEmpty()) return LedgerResult.Error("Account name is required.")
+    val cleanCustomType =
+      customTypeLabel?.trim()?.replace(Regex("\\s+"), " ")?.takeIf { it.isNotEmpty() }?.take(32)
+    val cleanIconKey = iconKey?.trim()?.takeIf { it.isNotEmpty() }?.take(32)
 
     val cleanSenders =
       senderIdsRaw
@@ -111,6 +117,9 @@ class LedgerRepository(
               openingBalance = openingBalance,
               senderIds = cleanSenders,
               archived = archived,
+              customTypeLabel = cleanCustomType,
+              iconKey = cleanIconKey,
+              colorHex = colorHex,
             )
           )
         LedgerResult.Success(insertedId)
@@ -123,6 +132,9 @@ class LedgerRepository(
             openingBalance = openingBalance,
             senderIds = cleanSenders,
             archived = archived,
+            customTypeLabel = cleanCustomType,
+            iconKey = cleanIconKey,
+            colorHex = colorHex,
           )
         )
         LedgerResult.Success(id)
@@ -537,7 +549,11 @@ class LedgerRepository(
     )
   }
 
-  suspend fun saveBudget(categoryId: Long?, limitSantim: Long): LedgerResult<Long> {
+  suspend fun saveBudget(
+    categoryId: Long?,
+    limitSantim: Long,
+    rolloverEnabled: Boolean = false,
+  ): LedgerResult<Long> {
     if (limitSantim <= 0L) return LedgerResult.Error("Budget limit must be greater than ETB 0.00.")
     val scopeKey = BudgetCalculator.scopeKeyForCategory(categoryId)
     val existing = plansDao.getBudgetByScopeKey(scopeKey)
@@ -547,6 +563,7 @@ class LedgerRepository(
         scopeKey = scopeKey,
         categoryId = categoryId,
         limitAmount = limitSantim,
+        rolloverEnabled = rolloverEnabled,
       )
     return LedgerResult.Success(plansDao.upsertBudget(entity))
   }

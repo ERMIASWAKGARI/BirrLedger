@@ -7,6 +7,7 @@ import androidx.compose.material.icons.rounded.AddCircle
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.CardGiftcard
 import androidx.compose.material.icons.rounded.Category
+import androidx.compose.material.icons.rounded.CreditCard
 import androidx.compose.material.icons.rounded.DirectionsBus
 import androidx.compose.material.icons.rounded.FamilyRestroom
 import androidx.compose.material.icons.rounded.Home
@@ -16,13 +17,16 @@ import androidx.compose.material.icons.rounded.Payments
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.material.icons.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Restaurant
+import androidx.compose.material.icons.rounded.Savings
 import androidx.compose.material.icons.rounded.School
 import androidx.compose.material.icons.rounded.ShoppingBag
+import androidx.compose.material.icons.rounded.Store
 import androidx.compose.material.icons.rounded.SwapHoriz
 import androidx.compose.material.icons.rounded.VolunteerActivism
 import androidx.compose.material.icons.rounded.Wifi
 import androidx.compose.material.icons.rounded.Work
 import androidx.compose.ui.graphics.vector.ImageVector
+import com.example.data.local.entity.AccountEntity
 import com.example.domain.model.AccountType
 
 object LedgerIcons {
@@ -45,6 +49,19 @@ object LedgerIcons {
       "card_giftcard" to "Gift",
       "category" to "Other",
       "add_circle" to "Plus",
+    )
+
+  val accountIconOptions: List<Pair<String, String>> =
+    listOf(
+      "bank" to "Bank",
+      "wallet" to "Wallet",
+      "phone" to "Mobile",
+      "card" to "Card",
+      "savings" to "Savings",
+      "cash" to "Cash",
+      "store" to "Business",
+      "work" to "Work",
+      "home" to "Home",
     )
 
   val paletteColors: List<Long> =
@@ -93,4 +110,21 @@ object LedgerIcons {
       AccountType.OTHER_BANK -> Icons.Rounded.AccountBalance
       AccountType.CASH -> Icons.Rounded.AccountBalanceWallet
     }
+
+  fun accountIconByKey(key: String?, fallbackType: AccountType): ImageVector =
+    when (key) {
+      "bank" -> Icons.Rounded.AccountBalance
+      "wallet" -> Icons.Rounded.AccountBalanceWallet
+      "phone" -> Icons.Rounded.PhoneAndroid
+      "card" -> Icons.Rounded.CreditCard
+      "savings" -> Icons.Rounded.Savings
+      "cash" -> Icons.Rounded.Payments
+      "store" -> Icons.Rounded.Store
+      "work" -> Icons.Rounded.Work
+      "home" -> Icons.Rounded.Home
+      else -> accountIcon(fallbackType)
+    }
+
+  fun accountIcon(account: AccountEntity): ImageVector =
+    accountIconByKey(account.iconKey, account.type)
 }

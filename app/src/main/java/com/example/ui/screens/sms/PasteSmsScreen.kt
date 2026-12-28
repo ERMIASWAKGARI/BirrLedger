@@ -50,6 +50,8 @@ import com.example.data.repository.SmsIngestOutcome
 import com.example.domain.money.MoneyMath
 import com.example.domain.sms.SmsParseResult
 import com.example.ui.theme.LocalLedgerColors
+import com.example.ui.util.AppStrings
+import com.example.ui.util.LocalAppLanguage
 import com.example.ui.viewmodel.LedgerUiState
 import kotlinx.coroutines.launch
 
@@ -64,6 +66,7 @@ fun PasteSmsScreen(
   onIngest: suspend (sender: String, body: String) -> SmsIngestOutcome,
 ) {
   BackHandler(onBack = onBack)
+  val lang = LocalAppLanguage.current
   val clipboard = LocalClipboardManager.current
   val scope = rememberCoroutineScope()
   val ledgerColors = LocalLedgerColors.current
@@ -94,10 +97,10 @@ fun PasteSmsScreen(
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text("Paste SMS") },
+        title = { Text(AppStrings.tr(lang, "Paste SMS", "ኤስኤምኤስ ለጥፍ", "SMS Maxxansi")) },
         navigationIcon = {
           IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = AppStrings.back(lang))
           }
         },
       )
@@ -110,7 +113,12 @@ fun PasteSmsScreen(
     ) {
       item {
         Text(
-          text = "Runs the exact same parser and duplicate checks as automatic SMS capture. Great for missed alerts or testing templates.",
+          text = AppStrings.tr(
+            lang,
+            "Runs the exact same parser and duplicate checks as automatic SMS capture. Great for missed alerts or testing templates.",
+            "ልክ እንደ ራስ-ሰር ኤስኤምኤስ መሰብሰብ ተመሳሳይ ትንተና እና ድግግሞሽ ፍተሻ ያደርጋል። ላመለጡ መልዕክቶች ወይም ቅርጸት ለመሞከር ይጠቅማል።",
+            "Akkuma qabiinsa SMS ofiin, xiinxala fi sakatta'iinsa walfakkaataa raawwata. Ergaa darbe ykn qajeelfama yaaluuf gaariidha.",
+          ),
           style = MaterialTheme.typography.bodyMedium,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -120,7 +128,7 @@ fun PasteSmsScreen(
         OutlinedTextField(
           value = sender,
           onValueChange = { sender = it },
-          label = { Text("Sender ID") },
+          label = { Text(AppStrings.tr(lang, "Sender ID", "ላኪ መለያ", "ID Ergaa")) },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag("paste_sender_input"),
         )
@@ -128,7 +136,10 @@ fun PasteSmsScreen(
 
       if (knownSenders.isNotEmpty()) {
         item {
-          FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+          FlowRow(
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            verticalArrangement = Arrangement.spacedBy(8.dp),
+          ) {
             knownSenders.forEach { s ->
               FilterChip(
                 selected = sender.equals(s, ignoreCase = true),
@@ -145,7 +156,7 @@ fun PasteSmsScreen(
         OutlinedTextField(
           value = body,
           onValueChange = { body = it },
-          label = { Text("SMS Message Text") },
+          label = { Text(AppStrings.tr(lang, "SMS Message Text", "የኤስኤምኤስ መልዕክት ጽሑፍ", "Barruu Ergaa SMS")) },
           minLines = 4,
           maxLines = 8,
           modifier = Modifier.fillMaxWidth().testTag("paste_body_input"),
@@ -158,7 +169,7 @@ fun PasteSmsScreen(
           modifier = Modifier.heightIn(min = 48.dp),
         ) {
           Icon(Icons.Rounded.ContentPaste, contentDescription = null)
-          Text("  Paste from clipboard")
+          Text("  ${AppStrings.tr(lang, "Paste from clipboard", "ከክሊፕቦርድ ለጥፍ", "Kilipboordii irraa maxxansi")}")
         }
       }
 
@@ -172,7 +183,10 @@ fun PasteSmsScreen(
             ) {
               Row(modifier = Modifier.padding(14.dp), verticalAlignment = Alignment.CenterVertically) {
                 Icon(Icons.Rounded.WarningAmber, contentDescription = null, tint = ledgerColors.warning)
-                Text("  Duplicate detected — this SMS is already captured.", style = MaterialTheme.typography.bodySmall)
+                Text(
+                  "  ${AppStrings.tr(lang, "Duplicate detected — this SMS is already captured.", "ድግግሞሽ ተገኝቷል — ይህ ኤስኤምኤስ ቀደም ብሎ ተመዝግቧል።", "Irra-deebiin argame — SMS kun duraan qabameera.")}",
+                  style = MaterialTheme.typography.bodySmall,
+                )
               }
             }
           }
@@ -187,23 +201,39 @@ fun PasteSmsScreen(
                 is SmsParseResult.Matched -> {
                   Row(verticalAlignment = Alignment.CenterVertically) {
                     Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = ledgerColors.income)
-                    Text("  Matched: ${res.template.name}", style = MaterialTheme.typography.titleMedium, color = ledgerColors.income)
+                    Text("  ${AppStrings.tr(lang, "Matched", "ተዛምዷል", "Walsime")}: ${res.template.name}", style = MaterialTheme.typography.titleMedium, color = ledgerColors.income)
                   }
-                  Text("Direction: ${res.fields.direction.name}", style = MaterialTheme.typography.bodySmall)
-                  Text("Amount: ${MoneyMath.formatEtb(res.fields.amountSantim)}", style = MaterialTheme.typography.bodySmall)
-                  if (res.fields.feeSantim > 0L) Text("Fee: ${MoneyMath.formatEtb(res.fields.feeSantim)}", style = MaterialTheme.typography.bodySmall)
-                  res.fields.balanceSantim?.let { Text("Balance: ${MoneyMath.formatEtb(it)}", style = MaterialTheme.typography.bodySmall) }
-                  res.fields.counterparty?.let { Text("Counterparty: $it", style = MaterialTheme.typography.bodySmall) }
-                  res.fields.reference?.let { Text("Reference: $it", style = MaterialTheme.typography.bodySmall) }
+                  Text("${AppStrings.tr(lang, "Direction", "አቅጣጫ", "Kallattii")}: ${AppStrings.smsDirection(res.fields.direction, lang)}", style = MaterialTheme.typography.bodySmall)
+                  Text("${AppStrings.amount(lang)}: ${MoneyMath.formatEtb(res.fields.amountSantim)}", style = MaterialTheme.typography.bodySmall)
+                  if (res.fields.feeSantim > 0L) Text("${AppStrings.tr(lang, "Fee", "ክፍያ", "Kaffaltii")}: ${MoneyMath.formatEtb(res.fields.feeSantim)}", style = MaterialTheme.typography.bodySmall)
+                  res.fields.balanceSantim?.let { Text("${AppStrings.tr(lang, "Balance", "ቀሪ", "Haftee")}: ${MoneyMath.formatEtb(it)}", style = MaterialTheme.typography.bodySmall) }
+                  res.fields.counterparty?.let { Text("${AppStrings.tr(lang, "Counterparty", "ተቃዋሚ/ነጋዴ", "Daldalaa")}: $it", style = MaterialTheme.typography.bodySmall) }
+                  res.fields.reference?.let { Text("${AppStrings.tr(lang, "Reference", "ማጣቀሻ", "Wabii")}: $it", style = MaterialTheme.typography.bodySmall) }
                 }
                 is SmsParseResult.Unrecognised -> {
-                  Text("Unrecognised (known sender)", style = MaterialTheme.typography.titleMedium, color = ledgerColors.warning)
+                  Text(AppStrings.tr(lang, "Unrecognised (known sender)", "ያልታወቀ (የሚታወቅ ላኪ)", "Hin beekamne (ergaa beekamaa)"), style = MaterialTheme.typography.titleMedium, color = ledgerColors.warning)
                   Text(res.reason, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                  Text("Sending to inbox lets you enter it manually or build a template from it.", style = MaterialTheme.typography.bodySmall)
+                  Text(
+                    AppStrings.tr(
+                      lang,
+                      "Sending to inbox lets you enter it manually or build a template from it.",
+                      "ወደ ገቢ ሳጥን መላክ በእጅ ለመመዝገብ ወይም ቅርጸት ለመስራት ያስችላል።",
+                      "Gara sanduuqaatti erguun harkaan galchuuf ykn qajeelfama ijaaruuf gargaara.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                  )
                 }
                 is SmsParseResult.UnknownSender -> {
-                  Text("Unknown sender", style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
-                  Text("Add \"${res.senderId}\" to an account or template first.", style = MaterialTheme.typography.bodySmall)
+                  Text(AppStrings.tr(lang, "Unknown sender", "ያልታወቀ ላኪ", "Ergaa hin beekamne"), style = MaterialTheme.typography.titleMedium, color = MaterialTheme.colorScheme.error)
+                  Text(
+                    AppStrings.tr(
+                      lang,
+                      "Add \"${res.senderId}\" to an account or template first.",
+                      "መጀመሪያ \"${res.senderId}\" ወደ ሂሳብ ወይም ቅርጸት ያክሉ።",
+                      "Dura \"${res.senderId}\" gara herregaa ykn qajeelfamaatti dabali.",
+                    ),
+                    style = MaterialTheme.typography.bodySmall,
+                  )
                 }
               }
             }
@@ -225,7 +255,7 @@ fun PasteSmsScreen(
           enabled = sender.isNotBlank() && body.isNotBlank() && !isDuplicate && preview !is SmsParseResult.UnknownSender,
           modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("paste_send_to_inbox_button"),
         ) {
-          Text("Send to Review Inbox")
+          Text(AppStrings.tr(lang, "Send to Review Inbox", "ወደ ግምገማ ሳጥን ላክ", "Gara Sanduuqaatti Ergi"))
         }
       }
     }

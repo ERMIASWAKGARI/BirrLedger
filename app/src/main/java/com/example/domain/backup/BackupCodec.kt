@@ -40,6 +40,8 @@ class BackupValidationException(message: String) : Exception(message)
 data class BackupSettingsPayload(
   val paydayStartDay: Int = 1,
   val themeMode: ThemeMode = ThemeMode.SYSTEM,
+  val calendarMode: com.example.domain.model.CalendarMode = com.example.domain.model.CalendarMode.GREGORIAN,
+  val appLanguage: com.example.domain.model.AppLanguage = com.example.domain.model.AppLanguage.EN,
 )
 
 data class BackupSnapshot(
@@ -112,6 +114,8 @@ object BackupCodec {
           MinimalJson.obj {
             put("paydayStartDay", JsonLong(snapshot.settings.paydayStartDay.toLong()))
             put("themeMode", JsonString(snapshot.settings.themeMode.name))
+            put("calendarMode", JsonString(snapshot.settings.calendarMode.name))
+            put("appLanguage", JsonString(snapshot.settings.appLanguage.name))
           },
         )
         put("accounts", JsonArray(snapshot.accounts.map(::encodeAccount)))
@@ -202,7 +206,16 @@ object BackupCodec {
         if (day !in 1..31) throw BackupValidationException("Invalid paydayStartDay: $day.")
         val themeRaw = s.optString("themeMode") ?: ThemeMode.SYSTEM.name
         val theme = parseEnum<ThemeMode>(themeRaw, "settings.themeMode")
-        BackupSettingsPayload(paydayStartDay = day, themeMode = theme)
+        val calRaw = s.optString("calendarMode") ?: com.example.domain.model.CalendarMode.GREGORIAN.name
+        val calendarMode = parseEnum<com.example.domain.model.CalendarMode>(calRaw, "settings.calendarMode")
+        val langRaw = s.optString("appLanguage") ?: com.example.domain.model.AppLanguage.EN.name
+        val appLanguage = parseEnum<com.example.domain.model.AppLanguage>(langRaw, "settings.appLanguage")
+        BackupSettingsPayload(
+          paydayStartDay = day,
+          themeMode = theme,
+          calendarMode = calendarMode,
+          appLanguage = appLanguage,
+        )
       } ?: BackupSettingsPayload()
 
     val accounts = root.reqArray("accounts").mapIndexed { i, v -> decodeAccount(v, i) }
@@ -418,6 +431,9 @@ object BackupCodec {
     put("archived", JsonBool(a.archived))
     put("sortOrder", JsonLong(a.sortOrder.toLong()))
     put("createdAt", JsonLong(a.createdAt))
+    a.customTypeLabel?.takeIf { it.isNotBlank() }?.let { put("customTypeLabel", JsonString(it)) }
+    a.iconKey?.takeIf { it.isNotBlank() }?.let { put("iconKey", JsonString(it)) }
+    a.colorHex?.let { put("colorHex", JsonLong(it)) }
   }
 
   private fun encodeCategory(c: CategoryEntity) = MinimalJson.obj {
@@ -487,6 +503,7 @@ object BackupCodec {
     put("scopeKey", JsonString(b.scopeKey))
     put("categoryId", b.categoryId.toJson())
     put("limitAmount", JsonLong(b.limitAmount))
+    put("rolloverEnabled", JsonBool(b.rolloverEnabled))
   }
 
   private fun encodeBill(b: BillEntity) = MinimalJson.obj {
@@ -574,6 +591,10 @@ object BackupCodec {
       archived = o.optBool("archived") ?: false,
       sortOrder = (o.optLong("sortOrder") ?: 0L).toInt(),
       createdAt = o.optLong("createdAt") ?: 0L,
+      customTypeLabel =
+        o.optString("customTypeLabel")?.trim()?.replace(Regex("\\s+"), " ")?.takeIf { it.isNotEmpty() }?.take(32),
+      iconKey = o.optString("iconKey")?.trim()?.takeIf { it.isNotEmpty() }?.take(32),
+      colorHex = o.optLong("colorHex"),
     )
   }
 
@@ -658,6 +679,7 @@ object BackupCodec {
       scopeKey = o.reqString("scopeKey"),
       categoryId = o.optLong("categoryId"),
       limitAmount = o.reqLong("limitAmount"),
+      rolloverEnabled = o.optBool("rolloverEnabled") ?: false,
     )
   }
 

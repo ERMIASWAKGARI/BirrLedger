@@ -8,6 +8,8 @@ import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.domain.model.AppLanguage
+import com.example.domain.model.CalendarMode
 import com.example.domain.model.ThemeMode
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
@@ -27,7 +29,18 @@ data class AppSettings(
   val budgetAlertsEnabled: Boolean = true,
   val reminderLeadDays: Int = 1,
   val lastBudgetAlertKeys: Set<String> = emptySet(),
-)
+  val customAccountTypes: List<String> = emptyList(),
+  val calendarMode: CalendarMode = CalendarMode.GREGORIAN,
+  val appLanguage: AppLanguage = AppLanguage.EN,
+  val hideBalances: Boolean = false,
+  val balanceVisibilityOverrides: Set<Long> = emptySet(),
+) {
+  /** Returns true when a specific account's balance should be masked. */
+  fun isAccountBalanceHidden(accountId: Long): Boolean {
+    val isOverridden = accountId in balanceVisibilityOverrides
+    return if (hideBalances) !isOverridden else isOverridden
+  }
+}
 
 class SettingsDataStore(private val context: Context) {
   private object Keys {
@@ -42,6 +55,11 @@ class SettingsDataStore(private val context: Context) {
     val BUDGET_ALERTS_ENABLED = booleanPreferencesKey("budget_alerts_enabled")
     val REMINDER_LEAD_DAYS = intPreferencesKey("reminder_lead_days")
     val LAST_BUDGET_ALERT_KEYS = stringPreferencesKey("last_budget_alert_keys")
+    val CUSTOM_ACCOUNT_TYPES = stringPreferencesKey("custom_account_types")
+    val CALENDAR_MODE = stringPreferencesKey("calendar_mode")
+    val APP_LANGUAGE = stringPreferencesKey("app_language")
+    val HIDE_BALANCES = booleanPreferencesKey("hide_balances")
+    val BALANCE_VISIBILITY_OVERRIDES = stringPreferencesKey("balance_visibility_overrides")
   }
 
   val settings: Flow<AppSettings> =
@@ -64,6 +82,27 @@ class SettingsDataStore(private val context: Context) {
           prefs[Keys.LAST_BUDGET_ALERT_KEYS]
             ?.split('|')
             ?.filter { it.isNotBlank() }
+            ?.toSet()
+            ?: emptySet(),
+        customAccountTypes =
+          prefs[Keys.CUSTOM_ACCOUNT_TYPES]
+            ?.split('\n')
+            ?.map { it.trim() }
+            ?.filter { it.isNotEmpty() }
+            ?: emptyList(),
+        calendarMode =
+          prefs[Keys.CALENDAR_MODE]?.let { raw ->
+            runCatching { CalendarMode.valueOf(raw) }.getOrNull()
+          } ?: CalendarMode.GREGORIAN,
+        appLanguage =
+          prefs[Keys.APP_LANGUAGE]?.let { raw ->
+            runCatching { AppLanguage.valueOf(raw) }.getOrNull()
+          } ?: AppLanguage.EN,
+        hideBalances = prefs[Keys.HIDE_BALANCES] ?: false,
+        balanceVisibilityOverrides =
+          prefs[Keys.BALANCE_VISIBILITY_OVERRIDES]
+            ?.split(',')
+            ?.mapNotNull { it.trim().toLongOrNull() }
             ?.toSet()
             ?: emptySet(),
       )
@@ -117,6 +156,69 @@ class SettingsDataStore(private val context: Context) {
           ?.toSet()
           ?: emptySet()
       prefs[Keys.LAST_BUDGET_ALERT_KEYS] = (current + newKeys).joinToString("|")
+    }
+  }
+
+  suspend fun addCustomAccountType(label: String) {
+    val clean = label.trim().replace(Regex("\\s+"), " ").take(32)
+    if (clean.isEmpty()) return
+    context.birrLedgerDataStore.edit { prefs ->
+      val current =
+        prefs[Keys.CUSTOM_ACCOUNT_TYPES]
+          ?.split('\n')
+          ?.map { it.trim() }
+          ?.filter { it.isNotEmpty() }
+          ?.toMutableList()
+          ?: mutableListOf()
+      if (current.none { it.equals(clean, ignoreCase = true) }) {
+        current.add(clean)
+        prefs[Keys.CUSTOM_ACCOUNT_TYPES] = current.joinToString("\n")
+      }
+    }
+  }
+
+  suspend fun removeCustomAccountType(label: String) {
+    val target = label.trim()
+    if (target.isEmpty()) return
+    context.birrLedgerDataStore.edit { prefs ->
+      val updated =
+        prefs[Keys.CUSTOM_ACCOUNT_TYPES]
+          ?.split('\n')
+          ?.map { it.trim() }
+          ?.filter { it.isNotEmpty() && !it.equals(target, ignoreCase = true) }
+          ?: emptyList()
+      prefs[Keys.CUSTOM_ACCOUNT_TYPES] = updated.joinToString("\n")
+    }
+  }
+
+  suspend fun setCalendarMode(mode: CalendarMode) {
+    context.birrLedgerDataStore.edit { it[Keys.CALENDAR_MODE] = mode.name }
+  }
+
+  suspend fun setAppLanguage(language: AppLanguage) {
+    context.birrLedgerDataStore.edit { it[Keys.APP_LANGUAGE] = language.name }
+  }
+
+  suspend fun toggleAllBalances() {
+    context.birrLedgerDataStore.edit { prefs ->
+      val currentlyHidden = prefs[Keys.HIDE_BALANCES] ?: false
+      prefs[Keys.HIDE_BALANCES] = !currentlyHidden
+      prefs[Keys.BALANCE_VISIBILITY_OVERRIDES] = ""
+    }
+  }
+
+  suspend fun toggleAccountBalanceVisibility(accountId: Long) {
+    context.birrLedgerDataStore.edit { prefs ->
+      val current =
+        prefs[Keys.BALANCE_VISIBILITY_OVERRIDES]
+          ?.split(',')
+          ?.mapNotNull { it.trim().toLongOrNull() }
+          ?.toMutableSet()
+          ?: mutableSetOf()
+      if (!current.add(accountId)) {
+        current.remove(accountId)
+      }
+      prefs[Keys.BALANCE_VISIBILITY_OVERRIDES] = current.joinToString(",")
     }
   }
 }

@@ -61,6 +61,8 @@ import com.example.domain.schedule.RecurrenceCalculator
 import com.example.ui.components.EmptyStateView
 import com.example.ui.components.LedgerProgressBar
 import com.example.ui.theme.LocalLedgerColors
+import com.example.ui.util.AppStrings
+import com.example.ui.util.LocalAppLanguage
 import com.example.ui.viewmodel.LedgerUiState
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -81,7 +83,14 @@ fun PlansScreen(
   onRecordDebtRepayment: suspend (Long, Long, Long, Long, String?, String?) -> LedgerResult<Long>,
   modifier: Modifier = Modifier,
 ) {
-  val tabs = remember { listOf("Bills", "Goals", "Equb", "Debts") }
+  val lang = LocalAppLanguage.current
+  val tabKeys = remember { listOf("bills", "goals", "equb", "debts") }
+  val tabs = listOf(
+    AppStrings.tr(lang, "Bills", "ሂሳቦች", "Kaffaltii"),
+    AppStrings.tr(lang, "Goals", "ግቦች", "Galma"),
+    AppStrings.tr(lang, "Equb", "እቁብ", "Iqqubii"),
+    AppStrings.tr(lang, "Debts", "ብድሮች", "Liqii"),
+  )
   var selectedTab by remember { mutableIntStateOf(0) }
   val ledgerColors = LocalLedgerColors.current
 
@@ -101,7 +110,7 @@ fun PlansScreen(
       verticalAlignment = Alignment.CenterVertically,
     ) {
       Text(
-        text = "Plans",
+        text = AppStrings.navPlans(lang),
         style = MaterialTheme.typography.headlineMedium,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -123,10 +132,10 @@ fun PlansScreen(
         Text(
           text =
             when (selectedTab) {
-              0 -> "Bill"
-              1 -> "Goal"
-              2 -> "Equb"
-              else -> "Debt"
+              0 -> AppStrings.tr(lang, "Bill", "ሂሳብ", "Kaffaltii")
+              1 -> AppStrings.tr(lang, "Goal", "ግብ", "Galma")
+              2 -> AppStrings.tr(lang, "Equb", "እቁብ", "Iqqubii")
+              else -> AppStrings.tr(lang, "Debt", "ብድር", "Liqii")
             },
           maxLines = 1,
           softWrap = false,
@@ -147,7 +156,7 @@ fun PlansScreen(
               overflow = TextOverflow.Ellipsis,
             )
           },
-          modifier = Modifier.testTag("plans_tab_${title.lowercase()}"),
+          modifier = Modifier.testTag("plans_tab_${tabKeys[index]}"),
         )
       }
     }
@@ -157,9 +166,14 @@ fun PlansScreen(
         if (uiState.activeBills.isEmpty()) {
           EmptyStateView(
             icon = Icons.Rounded.Receipt,
-            title = "No bills yet",
-            description = "Track rent, utilities, internet, and subscriptions. Marking paid records one expense transaction and advances the due date.",
-            actionLabel = "Add first bill",
+            title = AppStrings.tr(lang, "No bills yet", "ገና ምንም ሂሳቦች የሉም", "Ammaaf kaffaltiin hin jiru"),
+            description = AppStrings.tr(
+              lang,
+              "Track rent, utilities, internet, and subscriptions. Marking paid records one expense transaction and advances the due date.",
+              "ኪራይ፣ አገልግሎቶች፣ ኢንተርኔት እና ምዝገባዎችን ይከታተሉ። ተከፍሏል ሲሉ አንድ ወጪ መዝግቦ የሚቀጥለውን ቀን ያስተላልፋል።",
+              "Kiraa, tajaajila, intarneeta fi galmee hordofi. Kaffalame yeroo jettu baasii tokko galmeessee guyyaa itti aanu dabarsa.",
+            ),
+            actionLabel = AppStrings.tr(lang, "Add first bill", "የመጀመሪያ ሂሳብ ጨምር", "Kaffaltii jalqabaa dabali"),
             onAction = { billEditor = true to null },
             modifier = Modifier.padding(top = 36.dp),
           )
@@ -181,7 +195,7 @@ fun PlansScreen(
                         overflow = TextOverflow.Ellipsis,
                       )
                       Text(
-                        text = "${bill.frequency.displayName} · ${RecurrenceCalculator.formatRelativeDue(bill.nextDueDate)}",
+                        text = "${AppStrings.frequency(bill.frequency, lang)} · ${AppStrings.relativeDue(bill.nextDueDate, lang)}",
                         style = MaterialTheme.typography.bodySmall,
                         color = if (overdue) ledgerColors.expense else MaterialTheme.colorScheme.onSurfaceVariant,
                       )
@@ -194,10 +208,10 @@ fun PlansScreen(
                     )
                   }
                   ResponsiveCardActions(
-                    primaryLabel = "Mark Paid",
+                    primaryLabel = AppStrings.tr(lang, "Mark Paid", "ተከፍሏል", "Kaffalame"),
                     primaryTag = "bill_mark_paid_${bill.id}",
                     onPrimaryClick = { payBillTarget = bill },
-                    secondaryLabel = "Edit",
+                    secondaryLabel = AppStrings.edit(lang),
                     onSecondaryClick = { billEditor = true to bill },
                   )
                 }
@@ -211,9 +225,14 @@ fun PlansScreen(
         if (uiState.activeGoals.isEmpty()) {
           EmptyStateView(
             icon = Icons.Rounded.Savings,
-            title = "No savings goals yet",
-            description = "Save toward an emergency fund, device, or trip with progress bars and optional account transfers.",
-            actionLabel = "Create goal",
+            title = AppStrings.tr(lang, "No savings goals yet", "ገና ምንም የቁጠባ ግቦች የሉም", "Ammaaf galmi qusannaa hin jiru"),
+            description = AppStrings.tr(
+              lang,
+              "Save toward an emergency fund, device, or trip with progress bars and optional account transfers.",
+              "ለአደጋ ጊዜ ፈንድ፣ ለመሳሪያ ወይም ለጉዞ በሂደት አሞሌዎች እና በአማራጭ የሂሳብ ዝውውር ይቆጥቡ።",
+              "Maallaqa balaa tasaa, meeshaa ykn imalaaf hordoffii fi dabarsa herregaa filannoo waliin qusadhu.",
+            ),
+            actionLabel = AppStrings.tr(lang, "Create goal", "ግብ ፍጠር", "Galma uumi"),
             onAction = { goalEditor = true to null },
             modifier = Modifier.padding(top = 36.dp),
           )
@@ -231,12 +250,13 @@ fun PlansScreen(
                     label = goal.name,
                     currentSantim = saved,
                     limitSantim = goal.targetAmount,
-                    subtitle = "$pct% saved" + (goal.targetDate?.let { " · Target $it" } ?: ""),
+                    subtitle = AppStrings.tr(lang, "$pct% saved", "$pct% ተቆጥቧል", "$pct% qusatame") +
+                      (goal.targetDate?.let { " · ${AppStrings.tr(lang, "Target", "ዒላማ", "Galma")} $it" } ?: ""),
                   )
                   ResponsiveCardActions(
-                    primaryLabel = "Add Contribution",
+                    primaryLabel = AppStrings.tr(lang, "Add Contribution", "አስተዋጽኦ ጨምር", "Gumaacha Dabali"),
                     onPrimaryClick = { contributeGoalTarget = goal },
-                    secondaryLabel = "Edit",
+                    secondaryLabel = AppStrings.edit(lang),
                     onSecondaryClick = { goalEditor = true to goal },
                   )
                 }
@@ -250,9 +270,14 @@ fun PlansScreen(
         if (uiState.activeEqubs.isEmpty()) {
           EmptyStateView(
             icon = Icons.Rounded.Group,
-            title = "No Equb circles yet",
-            description = "Track your rounds, contributions (saved as savings, not spending), and payout round (not income).",
-            actionLabel = "Add Equb",
+            title = AppStrings.tr(lang, "No Equb circles yet", "ገና ምንም እቁብ የሉም", "Ammaaf iqqubiin hin jiru"),
+            description = AppStrings.tr(
+              lang,
+              "Track your rounds, contributions (saved as savings, not spending), and payout round (not income).",
+              "ዙሮችዎን፣ አስተዋጽኦዎችዎን (እንደ ቁጠባ ይመዘገባል) እና የእጣ ዙርዎን ይከታተሉ።",
+              "Marsaa, gumaacha (akka qusannaatti) fi marsaa kaffaltii kee hordofi.",
+            ),
+            actionLabel = AppStrings.tr(lang, "Add Equb", "እቁብ ጨምር", "Iqqubii dabali"),
             onAction = { equbEditor = true to null },
             modifier = Modifier.padding(top = 36.dp),
           )
@@ -280,21 +305,31 @@ fun PlansScreen(
                         overflow = TextOverflow.Ellipsis,
                       )
                       Text(
-                        text = "${equb.members} members · ${equb.frequency.displayName} · Pot ${MoneyMath.formatEtb(pot)}",
+                        text = AppStrings.tr(
+                          lang,
+                          "${equb.members} members · ${AppStrings.frequency(equb.frequency, lang)} · Pot ${MoneyMath.formatEtb(pot)}",
+                          "${equb.members} አባላት · ${AppStrings.frequency(equb.frequency, lang)} · ድምር ${MoneyMath.formatEtb(pot)}",
+                          "Miseensa ${equb.members} · ${AppStrings.frequency(equb.frequency, lang)} · Ida'ama ${MoneyMath.formatEtb(pot)}",
+                        ),
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
                       )
                     }
                     TextButton(onClick = { equbEditor = true to equb }, modifier = Modifier.heightIn(min = 48.dp)) {
-                      Text("Edit", maxLines = 1, softWrap = false)
+                      Text(AppStrings.edit(lang), maxLines = 1, softWrap = false)
                     }
                   }
 
                   LedgerProgressBar(
-                    label = "Rounds paid",
+                    label = AppStrings.tr(lang, "Rounds paid", "የተከፈሉ ዙሮች", "Marsaa kaffalame"),
                     currentSantim = paidRounds.size.toLong() * equb.contributionAmount,
                     limitSantim = pot,
-                    subtitle = "${paidRounds.size} / ${equb.members} rounds · My payout: Round ${equb.myPayoutRound} ($myPayoutDate)",
+                    subtitle = AppStrings.tr(
+                      lang,
+                      "${paidRounds.size} / ${equb.members} rounds · My payout: Round ${equb.myPayoutRound} ($myPayoutDate)",
+                      "${paidRounds.size} / ${equb.members} ዙሮች · የእኔ ዙር: ${equb.myPayoutRound} ($myPayoutDate)",
+                      "Marsaa ${paidRounds.size} / ${equb.members} · Kaffaltii koo: Marsaa ${equb.myPayoutRound} ($myPayoutDate)",
+                    ),
                   )
 
                   FlowRow(
@@ -307,13 +342,21 @@ fun PlansScreen(
                         onClick = { equbPayTarget = Triple(equb, nextRound, EqubPaymentKind.CONTRIBUTION) },
                         modifier = Modifier.heightIn(min = 48.dp),
                       ) {
-                        Text("Pay Round $nextRound", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                          AppStrings.tr(lang, "Pay Round $nextRound", "ዙር $nextRound ክፈል", "Marsaa $nextRound Kaffali"),
+                          maxLines = 1,
+                          overflow = TextOverflow.Ellipsis,
+                        )
                       }
                     } else {
                       Surface(shape = RoundedCornerShape(12.dp), color = MaterialTheme.colorScheme.primaryContainer) {
                         Row(modifier = Modifier.padding(12.dp), verticalAlignment = Alignment.CenterVertically) {
                           Icon(Icons.Rounded.CheckCircle, contentDescription = null, tint = ledgerColors.income)
-                          Text("  All rounds paid", style = MaterialTheme.typography.labelLarge, maxLines = 1)
+                          Text(
+                            "  ${AppStrings.tr(lang, "All rounds paid", "ሁሉም ዙሮች ተከፍለዋል", "Marsaan hundi kaffalameera")}",
+                            style = MaterialTheme.typography.labelLarge,
+                            maxLines = 1,
+                          )
                         }
                       }
                     }
@@ -322,7 +365,11 @@ fun PlansScreen(
                         onClick = { equbPayTarget = Triple(equb, equb.myPayoutRound, EqubPaymentKind.PAYOUT) },
                         modifier = Modifier.heightIn(min = 48.dp),
                       ) {
-                        Text("Record Payout", maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text(
+                          AppStrings.tr(lang, "Record Payout", "እጣ መዝግብ", "Kaffaltii Galmeessi"),
+                          maxLines = 1,
+                          overflow = TextOverflow.Ellipsis,
+                        )
                       }
                     }
                   }
@@ -337,9 +384,14 @@ fun PlansScreen(
         if (uiState.debts.isEmpty()) {
           EmptyStateView(
             icon = Icons.Rounded.AccountBalance,
-            title = "No debts recorded",
-            description = "Track money lent or borrowed with partial repayments. Never counted as income or spending.",
-            actionLabel = "Add debt",
+            title = AppStrings.tr(lang, "No debts recorded", "ምንም ብድር አልተመዘገበም", "Liqiin hin galmaa'in"),
+            description = AppStrings.tr(
+              lang,
+              "Track money lent or borrowed with partial repayments. Never counted as income or spending.",
+              "የሰጡትን ወይም የተበደሩትን ገንዘብ ከከፊል ክፍያ ጋር ይከታተሉ። እንደ ገቢ ወይም ወጪ አይቆጠርም።",
+              "Maallaqa liqeessite ykn liqeeffatte kaffaltii gar tokkoo waliin hordofi. Akka galii ykn baasiitti hin lakkaa'amu.",
+            ),
+            actionLabel = AppStrings.tr(lang, "Add debt", "ብድር ጨምር", "Liqii dabali"),
             onAction = { debtEditor = true to null },
             modifier = Modifier.padding(top = 36.dp),
           )
@@ -357,17 +409,17 @@ fun PlansScreen(
                   Row(modifier = Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
                     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
                       Text(
-                        text = "${debt.person} · ${if (debt.direction == DebtDirection.LENT) "Lent" else "Borrowed"}",
+                        text = "${debt.person} · ${AppStrings.debtDirection(debt.direction, lang)}",
                         style = MaterialTheme.typography.titleMedium,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                       )
                       Text(
                         text =
-                          if (isSettled) "Settled"
+                          if (isSettled) AppStrings.debtStatus(DebtStatus.SETTLED, lang)
                           else buildString {
-                            append("Remaining ${MoneyMath.formatEtb(remaining)}")
-                            debt.dueDate?.let { append(" · ${RecurrenceCalculator.formatRelativeDue(it)}") }
+                            append("${AppStrings.tr(lang, "Remaining", "የቀረ", "Hafe")} ${MoneyMath.formatEtb(remaining)}")
+                            debt.dueDate?.let { append(" · ${AppStrings.relativeDue(it, lang)}") }
                           },
                         style = MaterialTheme.typography.bodySmall,
                         color = if (isSettled) ledgerColors.income else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -383,16 +435,16 @@ fun PlansScreen(
                   }
                   if (!isSettled) {
                     LedgerProgressBar(
-                      label = "Repaid",
+                      label = AppStrings.tr(lang, "Repaid", "የተመለሰ", "Kan Deebi'e"),
                       currentSantim = repaid,
                       limitSantim = debt.principalAmount,
                     )
                   }
                   if (!isSettled) {
                     ResponsiveCardActions(
-                      primaryLabel = "Record Repayment",
+                      primaryLabel = AppStrings.tr(lang, "Record Repayment", "ክፍያ መዝግብ", "Kaffaltii Galmeessi"),
                       onPrimaryClick = { repayDebtTarget = debt },
-                      secondaryLabel = "Edit",
+                      secondaryLabel = AppStrings.edit(lang),
                       onSecondaryClick = { debtEditor = true to debt },
                     )
                   } else {
@@ -400,7 +452,7 @@ fun PlansScreen(
                       onClick = { debtEditor = true to debt },
                       modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
                     ) {
-                      Text("Edit", maxLines = 1, softWrap = false)
+                      Text(AppStrings.edit(lang), maxLines = 1, softWrap = false)
                     }
                   }
                 }

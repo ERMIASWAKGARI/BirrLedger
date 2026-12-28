@@ -63,6 +63,8 @@ import com.example.data.repository.LedgerResult
 import com.example.domain.model.CategoryKind
 import com.example.ui.components.LedgerIcons
 import com.example.ui.components.LedgerListRow
+import com.example.ui.util.AppStrings
+import com.example.ui.util.LocalAppLanguage
 import com.example.ui.viewmodel.LedgerUiState
 import kotlinx.coroutines.launch
 
@@ -82,6 +84,7 @@ fun CategoriesScreen(
 ) {
   BackHandler(onBack = onBack)
 
+  val lang = LocalAppLanguage.current
   var selectedTab by remember { mutableIntStateOf(0) }
   val activeKind = if (selectedTab == 0) CategoryKind.EXPENSE else CategoryKind.INCOME
   val filtered = remember(uiState.categories, activeKind) { uiState.categories.filter { it.kind == activeKind } }
@@ -91,10 +94,10 @@ fun CategoriesScreen(
   Scaffold(
     topBar = {
       TopAppBar(
-        title = { Text("Categories") },
+        title = { Text(AppStrings.tr(lang, "Categories", "ምድቦች", "Gosoota")) },
         navigationIcon = {
           IconButton(onClick = onBack) {
-            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = "Back")
+            Icon(Icons.AutoMirrored.Rounded.ArrowBack, contentDescription = AppStrings.back(lang))
           }
         },
       )
@@ -106,14 +109,22 @@ fun CategoriesScreen(
           showEditor = true
         }
       ) {
-        Icon(Icons.Rounded.Add, contentDescription = "Add category")
+        Icon(Icons.Rounded.Add, contentDescription = AppStrings.tr(lang, "Add category", "ምድብ ጨምር", "Gosa dabali"))
       }
     },
   ) { innerPadding ->
     Column(modifier = Modifier.fillMaxSize().padding(innerPadding)) {
       PrimaryTabRow(selectedTabIndex = selectedTab) {
-        Tab(selected = selectedTab == 0, onClick = { selectedTab = 0 }, text = { Text("Expense") })
-        Tab(selected = selectedTab == 1, onClick = { selectedTab = 1 }, text = { Text("Income") })
+        Tab(
+          selected = selectedTab == 0,
+          onClick = { selectedTab = 0 },
+          text = { Text(AppStrings.categoryKind(CategoryKind.EXPENSE, lang)) },
+        )
+        Tab(
+          selected = selectedTab == 1,
+          onClick = { selectedTab = 1 },
+          text = { Text(AppStrings.categoryKind(CategoryKind.INCOME, lang)) },
+        )
       }
       LazyColumn(
         contentPadding = PaddingValues(16.dp, 12.dp, 16.dp, 100.dp),
@@ -130,8 +141,11 @@ fun CategoriesScreen(
               ),
           ) {
             LedgerListRow(
-              title = if (cat.archived) "${cat.name} (Archived)" else cat.name,
-              subtitle = if (cat.isSystemFees) "Tracks transaction fees & taxes" else null,
+              title = if (cat.archived) "${cat.name} (${AppStrings.tr(lang, "Archived", "የተቀመጠ", "Kan Kuufame")})" else cat.name,
+              subtitle =
+                if (cat.isSystemFees) {
+                  AppStrings.tr(lang, "Tracks transaction fees & taxes", "የግብይት ክፍያዎችን እና ታክሶችን ይከታተላል", "Kaffaltii fi gibira daldalaa hordofa")
+                } else null,
               icon = LedgerIcons.categoryIcon(cat.icon),
               iconTint = Color(cat.colorHex),
               onClick = {
@@ -170,6 +184,7 @@ private fun CategoryEditorSheet(
     archived: Boolean,
   ) -> LedgerResult<Long>,
 ) {
+  val lang = LocalAppLanguage.current
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val scope = rememberCoroutineScope()
 
@@ -189,7 +204,13 @@ private fun CategoryEditorSheet(
           .padding(bottom = 24.dp),
     ) {
       Text(
-        text = if (existing == null) "Add ${defaultKind.displayName} Category" else "Edit Category",
+        text =
+          if (existing == null) {
+            val kindLabel = AppStrings.categoryKind(defaultKind, lang)
+            AppStrings.tr(lang, "Add $kindLabel Category", "የ$kindLabel ምድብ ጨምር", "Gosa $kindLabel Dabali")
+          } else {
+            AppStrings.tr(lang, "Edit Category", "ምድብ አርትዕ", "Gosa Gulaali")
+          },
         style = MaterialTheme.typography.titleLarge,
       )
       Spacer(Modifier.height(14.dp))
@@ -199,12 +220,12 @@ private fun CategoryEditorSheet(
           name = it
           errorText = null
         },
-        label = { Text("Category Name") },
+        label = { Text(AppStrings.tr(lang, "Category Name", "የምድብ ስም", "Maqaa Gosa")) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth(),
       )
       Spacer(Modifier.height(12.dp))
-      Text("Color", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(AppStrings.tr(lang, "Color", "ቀለም", "Halluu"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
       Spacer(Modifier.height(8.dp))
       FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         LedgerIcons.paletteColors.forEach { hex ->
@@ -225,14 +246,17 @@ private fun CategoryEditorSheet(
         }
       }
       Spacer(Modifier.height(12.dp))
-      Text("Icon", style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
+      Text(AppStrings.tr(lang, "Icon", "አዶ", "Mallattoo"), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
       Spacer(Modifier.height(6.dp))
-      FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
         LedgerIcons.categoryOptions.forEach { (key, label) ->
           FilterChip(
             selected = iconKey == key,
             onClick = { iconKey = key },
-            label = { Text(label) },
+            label = { Text(AppStrings.categoryIconLabel(key, label, lang)) },
             leadingIcon = {
               Icon(
                 LedgerIcons.categoryIcon(key),
@@ -268,7 +292,7 @@ private fun CategoryEditorSheet(
         },
         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp),
       ) {
-        Text("Save Category")
+        Text(AppStrings.tr(lang, "Save Category", "ምድብ አስቀምጥ", "Gosa Olkaa'i"))
       }
       if (existing != null && !existing.isSystemFees) {
         Spacer(Modifier.height(8.dp))
@@ -281,7 +305,10 @@ private fun CategoryEditorSheet(
           },
           modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp),
         ) {
-          Text(if (existing.archived) "Restore Category" else "Archive Category")
+          Text(
+            if (existing.archived) AppStrings.tr(lang, "Restore Category", "ምድብ መልስ", "Gosa Deebisi")
+            else AppStrings.tr(lang, "Archive Category", "ምድብ አስቀምጥ", "Gosa Kuusi")
+          )
         }
       }
     }

@@ -65,7 +65,9 @@ import com.example.domain.model.AccountType
 import com.example.domain.model.CategoryKind
 import com.example.domain.model.TransactionType
 import com.example.domain.money.MoneyMath
+import com.example.ui.util.AppStrings
 import com.example.ui.util.DateFormatHelper
+import com.example.ui.util.LocalAppLanguage
 import kotlinx.coroutines.launch
 
 /**
@@ -82,6 +84,7 @@ fun QuickCashEntrySheet(
   onAddAccountClick: () -> Unit,
   onSave: suspend (accountId: Long, categoryId: Long, amountSantim: Long) -> LedgerResult<Long>,
 ) {
+  val lang = LocalAppLanguage.current
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val scope = rememberCoroutineScope()
   val expenseCategories =
@@ -112,10 +115,10 @@ fun QuickCashEntrySheet(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Column {
-          Text("Quick Cash Expense", style = MaterialTheme.typography.titleLarge)
+          Text(AppStrings.tr(lang, "Quick Cash Expense", "ፈጣን የጥሬ ገንዘብ ወጪ", "Baasii Maallaqa Ariifataa"), style = MaterialTheme.typography.titleLarge)
           if (defaultAccount != null) {
             Text(
-              text = "From ${defaultAccount.name}",
+              text = AppStrings.tr(lang, "From ${defaultAccount.name}", "ከ ${defaultAccount.name}", "${defaultAccount.name} irraa"),
               style = MaterialTheme.typography.bodySmall,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -127,7 +130,7 @@ fun QuickCashEntrySheet(
         ) {
           Icon(Icons.Rounded.Tune, contentDescription = null, modifier = Modifier.size(18.dp))
           Spacer(Modifier.width(4.dp))
-          Text("More options")
+          Text(AppStrings.tr(lang, "More options", "ተጨማሪ", "Filannoo biraa"))
         }
       }
 
@@ -135,9 +138,9 @@ fun QuickCashEntrySheet(
         Spacer(Modifier.height(12.dp))
         EmptyStateView(
           icon = LedgerIcons.accountIcon(AccountType.CASH),
-          title = "Add an account first",
-          description = "Create Cash, Telebirr, or a bank account to start logging entries.",
-          actionLabel = "Add account",
+          title = AppStrings.tr(lang, "Add an account first", "መጀመሪያ ሂሳብ ይጨምሩ", "Dura herrega dabali"),
+          description = AppStrings.tr(lang, "Create Cash, Telebirr, or a bank account to start logging entries.", "ምዝገባ ለመጀመር ጥሬ ገንዘብ፣ ቴሌብር ወይም የባንክ ሂሳብ ይፍጠሩ።", "Galmeessuu jalqabuuf herrega maallaqa harkaa, Telebirr ykn baankii uumi."),
+          actionLabel = AppStrings.tr(lang, "Add account", "ሂሳብ ጨምር", "Herrega dabali"),
           onAction = {
             onDismiss()
             onAddAccountClick()
@@ -151,14 +154,14 @@ fun QuickCashEntrySheet(
             amountText = it
             errorText = null
           },
-          label = "Amount",
+          label = AppStrings.amount(lang),
           isError = errorText != null,
           supportingText = errorText,
           testTag = "quick_amount_input",
         )
         Spacer(Modifier.height(14.dp))
         Text(
-          text = "Category",
+          text = AppStrings.category(lang),
           style = MaterialTheme.typography.labelLarge,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -191,8 +194,8 @@ fun QuickCashEntrySheet(
             val santim = MoneyMath.parseEtbToSantim(amountText)
             val catId = selectedCategoryId
             when {
-              santim == null || santim <= 0L -> errorText = "Enter a valid amount greater than 0."
-              catId == null -> errorText = "Pick a category."
+              santim == null || santim <= 0L -> errorText = AppStrings.tr(lang, "Enter a valid amount greater than 0.", "ከ0 የሚበልጥ ትክክለኛ መጠን ያስገቡ።", "Hanga sirrii 0 ol ta'e galchi.")
+              catId == null -> errorText = AppStrings.tr(lang, "Pick a category.", "ምድብ ይምረጡ።", "Gosa filadhu.")
               else -> {
                 isSaving = true
                 scope.launch {
@@ -207,7 +210,7 @@ fun QuickCashEntrySheet(
           enabled = !isSaving,
           modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("quick_save_button"),
         ) {
-          Text(if (isSaving) "Saving..." else "Save Expense")
+          Text(if (isSaving) AppStrings.saving(lang) else AppStrings.tr(lang, "Save Expense", "ወጪ አስቀምጥ", "Baasii Olkaa'i"))
         }
       }
     }
@@ -268,6 +271,7 @@ fun TransactionEditorSheet(
     reference: String?,
   ) -> LedgerResult<Long>,
 ) {
+  val lang = LocalAppLanguage.current
   val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
   val scope = rememberCoroutineScope()
 
@@ -369,7 +373,7 @@ fun TransactionEditorSheet(
         verticalAlignment = Alignment.CenterVertically,
       ) {
         Text(
-          text = titleOverride ?: if (existing == null) "Add Transaction" else "Edit Transaction",
+          text = titleOverride ?: if (existing == null) AppStrings.tr(lang, "Add Transaction", "ግብይት ጨምር", "Daldala Dabali") else AppStrings.tr(lang, "Edit Transaction", "ግብይት አርትዕ", "Daldala Gulaali"),
           style = MaterialTheme.typography.titleLarge,
         )
         if (existing != null && onDelete != null) {
@@ -379,7 +383,7 @@ fun TransactionEditorSheet(
           ) {
             Icon(
               Icons.Rounded.DeleteOutline,
-              contentDescription = "Delete transaction",
+              contentDescription = AppStrings.tr(lang, "Delete transaction", "ግብይት አጥፋ", "Daldala balleessi"),
               tint = MaterialTheme.colorScheme.error,
             )
           }
@@ -398,7 +402,7 @@ fun TransactionEditorSheet(
             shape = SegmentedButtonDefaults.itemShape(index = index, count = editableTypes.size),
             modifier = Modifier.heightIn(min = 48.dp).testTag("type_${txType.name.lowercase()}"),
           ) {
-            Text(txType.displayName)
+            Text(AppStrings.txType(txType, lang), maxLines = 1)
           }
         }
       }
@@ -410,7 +414,7 @@ fun TransactionEditorSheet(
           amountText = it
           errorText = null
         },
-        label = "Amount",
+        label = AppStrings.amount(lang),
         testTag = "tx_amount_input",
       )
 
@@ -421,13 +425,13 @@ fun TransactionEditorSheet(
           feeText = it
           errorText = null
         },
-        label = "Fee / Service Charge (optional, counts as Fees)",
+        label = AppStrings.tr(lang, "Fee / Service Charge (optional, counts as Fees)", "ክፍያ / አገልግሎት ክፍያ (አማራጭ)", "Kaffaltii tajaajilaa (filannoo)"),
         testTag = "tx_fee_input",
       )
 
       Spacer(Modifier.height(12.dp))
       AccountDropdownField(
-        label = if (selectedType == TransactionType.TRANSFER) "From Account" else "Account",
+        label = if (selectedType == TransactionType.TRANSFER) AppStrings.tr(lang, "From Account", "ከሂሳብ", "Herrega Irraa") else AppStrings.account(lang),
         accounts = accounts,
         selectedId = selectedAccountId,
         onSelected = { id ->
@@ -441,7 +445,7 @@ fun TransactionEditorSheet(
       if (selectedType == TransactionType.TRANSFER) {
         Spacer(Modifier.height(10.dp))
         AccountDropdownField(
-          label = "To Account",
+          label = AppStrings.tr(lang, "To Account", "ወደ ሂሳብ", "Herrega Gara"),
           accounts = accounts.filter { it.id != selectedAccountId },
           selectedId = selectedToAccountId,
           onSelected = { selectedToAccountId = it },
@@ -449,7 +453,7 @@ fun TransactionEditorSheet(
       } else {
         Spacer(Modifier.height(10.dp))
         Text(
-          text = "Category",
+          text = AppStrings.category(lang),
           style = MaterialTheme.typography.labelLarge,
           color = MaterialTheme.colorScheme.onSurfaceVariant,
         )
@@ -484,7 +488,7 @@ fun TransactionEditorSheet(
       ) {
         Icon(Icons.Rounded.CalendarToday, contentDescription = null, modifier = Modifier.size(18.dp))
         Spacer(Modifier.width(8.dp))
-        Text("Date: ${DateFormatHelper.formatShortDate(occurredAt)}")
+        Text("${AppStrings.date(lang)}: ${DateFormatHelper.formatShortDate(occurredAt)}")
       }
 
       if (selectedType != TransactionType.TRANSFER) {
@@ -492,7 +496,12 @@ fun TransactionEditorSheet(
         OutlinedTextField(
           value = counterparty,
           onValueChange = { counterparty = it },
-          label = { Text(if (selectedType == TransactionType.INCOME) "From / Payer" else "Merchant / Recipient") },
+          label = {
+            Text(
+              if (selectedType == TransactionType.INCOME) AppStrings.tr(lang, "From / Payer", "ከፋይ / ምንጭ", "Kaffalaa / Madda")
+              else AppStrings.tr(lang, "Merchant / Recipient", "ነጋዴ / ተቀባይ", "Daldalaa / Fudhataa")
+            )
+          },
           singleLine = true,
           modifier = Modifier.fillMaxWidth().testTag("tx_counterparty_input"),
         )
@@ -505,7 +514,7 @@ fun TransactionEditorSheet(
           reference = it
           errorText = null
         },
-        label = { Text("Reference Number (optional)") },
+        label = { Text(AppStrings.refOptional(lang)) },
         singleLine = true,
         modifier = Modifier.fillMaxWidth().testTag("tx_reference_input"),
       )
@@ -514,7 +523,7 @@ fun TransactionEditorSheet(
       OutlinedTextField(
         value = note,
         onValueChange = { note = it },
-        label = { Text("Note (optional)") },
+        label = { Text(AppStrings.noteOptional(lang)) },
         maxLines = 2,
         modifier = Modifier.fillMaxWidth().testTag("tx_note_input"),
       )
@@ -532,18 +541,33 @@ fun TransactionEditorSheet(
           Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
             if (matches) {
               Text(
-                text = "Matches SMS remaining balance after save (${MoneyMath.formatEtb(liveReconciliation.reportedBalance)})",
+                text = AppStrings.tr(
+                  lang,
+                  "Matches SMS remaining balance after save (${MoneyMath.formatEtb(liveReconciliation.reportedBalance)})",
+                  "ከተቀመጠ በኋላ ከኤስኤምኤስ ቀሪ ጋር ይዛመዳል (${MoneyMath.formatEtb(liveReconciliation.reportedBalance)})",
+                  "Erga olkaa'amee haftee SMS waliin walsima (${MoneyMath.formatEtb(liveReconciliation.reportedBalance)})",
+                ),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onPrimaryContainer,
               )
             } else {
               Text(
-                text = "Prior balance gap after this entry: ${MoneyMath.formatEtb(liveReconciliation.difference, showPlusSign = true)}",
+                text = AppStrings.tr(
+                  lang,
+                  "Prior balance gap after this entry: ${MoneyMath.formatEtb(liveReconciliation.difference, showPlusSign = true)}",
+                  "ከዚህ ምዝገባ በኋላ የቀድሞ ልዩነት: ${MoneyMath.formatEtb(liveReconciliation.difference, showPlusSign = true)}",
+                  "Garaagarummaa haftee duraa: ${MoneyMath.formatEtb(liveReconciliation.difference, showPlusSign = true)}",
+                ),
                 style = MaterialTheme.typography.labelLarge,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
               )
               Text(
-                text = "After save: ${MoneyMath.formatEtb(liveReconciliation.calculatedBalance)} · SMS says: ${MoneyMath.formatEtb(liveReconciliation.reportedBalance)}",
+                text = AppStrings.tr(
+                  lang,
+                  "After save: ${MoneyMath.formatEtb(liveReconciliation.calculatedBalance)} · SMS says: ${MoneyMath.formatEtb(liveReconciliation.reportedBalance)}",
+                  "ከተቀመጠ በኋላ: ${MoneyMath.formatEtb(liveReconciliation.calculatedBalance)} · ኤስኤምኤስ: ${MoneyMath.formatEtb(liveReconciliation.reportedBalance)}",
+                  "Erga olkaa'amee: ${MoneyMath.formatEtb(liveReconciliation.calculatedBalance)} · SMS: ${MoneyMath.formatEtb(liveReconciliation.reportedBalance)}",
+                ),
                 style = MaterialTheme.typography.bodySmall,
                 color = MaterialTheme.colorScheme.onSecondaryContainer,
               )
@@ -554,7 +578,7 @@ fun TransactionEditorSheet(
                   horizontalArrangement = Arrangement.SpaceBetween,
                 ) {
                   Text(
-                    text = "Also add adjustment to match SMS",
+                    text = AppStrings.tr(lang, "Also add adjustment to match SMS", "ከኤስኤምኤስ ጋር ለማዛመድ ማስተካከያም ጨምር", "SMS waliin walsimsiisuuf sirreeffamas dabali"),
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
                     modifier = Modifier.weight(1f).padding(end = 8.dp),
@@ -588,11 +612,11 @@ fun TransactionEditorSheet(
             if (feeText.isBlank()) 0L else MoneyMath.parseEtbToSantim(feeText)
           val accId = selectedAccountId
           when {
-            accId == null -> errorText = "Select an account."
-            amountSantim == null || amountSantim <= 0L -> errorText = "Enter a valid amount greater than 0."
-            feeSantim == null || feeSantim < 0L -> errorText = "Enter a valid fee amount."
+            accId == null -> errorText = AppStrings.tr(lang, "Select an account.", "ሂሳብ ይምረጡ።", "Herrega filadhu.")
+            amountSantim == null || amountSantim <= 0L -> errorText = AppStrings.tr(lang, "Enter a valid amount greater than 0.", "ከ0 የሚበልጥ ትክክለኛ መጠን ያስገቡ።", "Hanga sirrii 0 ol ta'e galchi.")
+            feeSantim == null || feeSantim < 0L -> errorText = AppStrings.tr(lang, "Enter a valid fee amount.", "ትክክለኛ ክፍያ ያስገቡ።", "Kaffaltii sirrii galchi.")
             selectedType == TransactionType.TRANSFER && selectedToAccountId == null ->
-              errorText = "Add a second account to record a transfer."
+              errorText = AppStrings.tr(lang, "Add a second account to record a transfer.", "ለማስተላለፍ ሁለተኛ ሂሳብ ይጨምሩ።", "Dabarsa galmeessuuf herrega lammaffaa dabali.")
             else -> {
               isSaving = true
               scope.launch {
@@ -641,8 +665,8 @@ fun TransactionEditorSheet(
         modifier = Modifier.fillMaxWidth().heightIn(min = 52.dp).testTag("tx_save_button"),
       ) {
         Text(
-          if (isSaving) "Saving..."
-          else saveLabelOverride ?: if (existing == null) "Save Transaction" else "Update Transaction"
+          if (isSaving) AppStrings.saving(lang)
+          else saveLabelOverride ?: if (existing == null) AppStrings.tr(lang, "Save Transaction", "ግብይት አስቀምጥ", "Daldala Olkaa'i") else AppStrings.tr(lang, "Update Transaction", "ግብይት አዘምን", "Daldala Haaromsi")
         )
       }
     }
@@ -659,11 +683,11 @@ fun TransactionEditorSheet(
             showDatePicker = false
           }
         ) {
-          Text("OK")
+          Text(AppStrings.ok(lang))
         }
       },
       dismissButton = {
-        TextButton(onClick = { showDatePicker = false }) { Text("Cancel") }
+        TextButton(onClick = { showDatePicker = false }) { Text(AppStrings.cancel(lang)) }
       },
     ) {
       DatePicker(state = pickerState)
@@ -673,8 +697,8 @@ fun TransactionEditorSheet(
   if (confirmDelete && existing != null && onDelete != null) {
     AlertDialog(
       onDismissRequest = { confirmDelete = false },
-      title = { Text("Delete transaction?") },
-      text = { Text("Account balances will be recalculated immediately.") },
+      title = { Text(AppStrings.tr(lang, "Delete transaction?", "ግብይቱ ይጥፋ?", "Daldalli haa balleeffamuu?")) },
+      text = { Text(AppStrings.tr(lang, "Account balances will be recalculated immediately.", "የሂሳብ ቀሪዎች ወዲያውኑ ይሰላሉ።", "Hafteen herregaa battalumaan deebi'ee shallagama.")) },
       confirmButton = {
         TextButton(
           onClick = {
@@ -684,11 +708,11 @@ fun TransactionEditorSheet(
           },
           colors = ButtonDefaults.textButtonColors(contentColor = MaterialTheme.colorScheme.error),
         ) {
-          Text("Delete")
+          Text(AppStrings.delete(lang))
         }
       },
       dismissButton = {
-        TextButton(onClick = { confirmDelete = false }) { Text("Cancel") }
+        TextButton(onClick = { confirmDelete = false }) { Text(AppStrings.cancel(lang)) }
       },
     )
   }
@@ -702,11 +726,12 @@ private fun AccountDropdownField(
   selectedId: Long?,
   onSelected: (Long) -> Unit,
 ) {
+  val lang = LocalAppLanguage.current
   var expanded by remember { mutableStateOf(false) }
   val selected = accounts.firstOrNull { it.id == selectedId }
   ExposedDropdownMenuBox(expanded = expanded, onExpandedChange = { expanded = !expanded }) {
     OutlinedTextField(
-      value = selected?.let { "${it.name} (${it.type.displayName})" } ?: "No account available",
+      value = selected?.let { "${it.name} (${AppStrings.accountTypeDisplay(it, lang)})" } ?: AppStrings.tr(lang, "No account available", "ምንም ሂሳብ የለም", "Herregni hin jiru"),
       onValueChange = {},
       readOnly = true,
       label = { Text(label) },
@@ -719,7 +744,7 @@ private fun AccountDropdownField(
     ExposedDropdownMenu(expanded = expanded, onDismissRequest = { expanded = false }) {
       accounts.forEach { acc ->
         DropdownMenuItem(
-          text = { Text("${acc.name} · ${acc.type.displayName}") },
+          text = { Text("${acc.name} · ${AppStrings.accountTypeDisplay(acc, lang)}") },
           onClick = {
             onSelected(acc.id)
             expanded = false
