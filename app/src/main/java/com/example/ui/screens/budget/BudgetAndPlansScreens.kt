@@ -104,6 +104,7 @@ fun BudgetScreen(
 ) {
   val ledgerColors = LocalLedgerColors.current
   val lang = uiState.settings.appLanguage
+  val primaryCode = uiState.settings.primaryCurrency.code
   val categoriesById = remember(uiState.categories) { uiState.categories.associateBy { it.id } }
   val expenseCategories =
     remember(uiState.categories) {
@@ -211,9 +212,9 @@ fun BudgetScreen(
             Text(
               text = AppStrings.tr(
                 lang,
-                "Spent ${MoneyMath.formatEtb(uiState.currentPeriodSummary.spending)} of income ${MoneyMath.formatEtb(uiState.currentPeriodSummary.income)}. Set a monthly limit to track spending.",
-                "ከገቢ ${MoneyMath.formatEtb(uiState.currentPeriodSummary.income)} ውስጥ ${MoneyMath.formatEtb(uiState.currentPeriodSummary.spending)} ወጥቷል። ወጪን ለመከታተል ወርሃዊ ገደብ ያዘጋጁ።",
-                "Galii ${MoneyMath.formatEtb(uiState.currentPeriodSummary.income)} keessaa ${MoneyMath.formatEtb(uiState.currentPeriodSummary.spending)} baheera. Baasii hordofuuf daangaa ji'aa kaa'i.",
+                "Spent ${MoneyMath.formatAmount(uiState.currentPeriodSummary.spending, primaryCode)} of income ${MoneyMath.formatAmount(uiState.currentPeriodSummary.income, primaryCode)}. Set a monthly limit to track spending.",
+                "ከገቢ ${MoneyMath.formatAmount(uiState.currentPeriodSummary.income, primaryCode)} ውስጥ ${MoneyMath.formatAmount(uiState.currentPeriodSummary.spending, primaryCode)} ወጥቷል። ወጪን ለመከታተል ወርሃዊ ገደብ ያዘጋጁ።",
+                "Galii ${MoneyMath.formatAmount(uiState.currentPeriodSummary.income, primaryCode)} keessaa ${MoneyMath.formatAmount(uiState.currentPeriodSummary.spending, primaryCode)} baheera. Baasii hordofuuf daangaa ji'aa kaa'i.",
               ),
               style = MaterialTheme.typography.bodyMedium,
               color = MaterialTheme.colorScheme.onSurfaceVariant,
@@ -221,24 +222,25 @@ fun BudgetScreen(
           } else {
             val rolloverSuffix =
               when {
-                overall.rolloverSantim > 0L -> AppStrings.tr(lang, " · +${MoneyMath.formatEtb(overall.rolloverSantim)} rolled over", " · +${MoneyMath.formatEtb(overall.rolloverSantim)} ተሸጋግሯል", " · +${MoneyMath.formatEtb(overall.rolloverSantim)} darbe")
+                overall.rolloverSantim > 0L -> AppStrings.tr(lang, " · +${MoneyMath.formatAmount(overall.rolloverSantim, primaryCode)} rolled over", " · +${MoneyMath.formatAmount(overall.rolloverSantim, primaryCode)} ተሸጋግሯል", " · +${MoneyMath.formatAmount(overall.rolloverSantim, primaryCode)} darbe")
                 overall.rolloverEnabled -> AppStrings.tr(lang, " · Rollover on", " · ማሸጋገር በርቷል", " · Dabarsi banameera")
                 else -> ""
               }
             val statusText =
               when (overall.threshold) {
                 BudgetThreshold.EXCEEDED_100 ->
-                  AppStrings.tr(lang, "Exceeded by ${MoneyMath.formatEtb(-overall.remainingSantim)} (${overall.percentWhole}%)$rolloverSuffix", "በ${MoneyMath.formatEtb(-overall.remainingSantim)} አልፏል (${overall.percentWhole}%)$rolloverSuffix", "${MoneyMath.formatEtb(-overall.remainingSantim)} darbeera (${overall.percentWhole}%)$rolloverSuffix")
+                  AppStrings.tr(lang, "Exceeded by ${MoneyMath.formatAmount(-overall.remainingSantim, primaryCode)} (${overall.percentWhole}%)$rolloverSuffix", "በ${MoneyMath.formatAmount(-overall.remainingSantim, primaryCode)} አልፏል (${overall.percentWhole}%)$rolloverSuffix", "${MoneyMath.formatAmount(-overall.remainingSantim, primaryCode)} darbeera (${overall.percentWhole}%)$rolloverSuffix")
                 BudgetThreshold.WARNING_80 ->
-                  AppStrings.tr(lang, "Warning: ${overall.percentWhole}% used · ${MoneyMath.formatEtb(overall.remainingSantim)} left$rolloverSuffix", "ማስጠንቀቂያ: ${overall.percentWhole}% ጥቅም ላይ ውሏል · ${MoneyMath.formatEtb(overall.remainingSantim)} ቀርቷል$rolloverSuffix", "Akeekkachiisa: ${overall.percentWhole}% itti fayyadame · ${MoneyMath.formatEtb(overall.remainingSantim)} hafe$rolloverSuffix")
+                  AppStrings.tr(lang, "Warning: ${overall.percentWhole}% used · ${MoneyMath.formatAmount(overall.remainingSantim, primaryCode)} left$rolloverSuffix", "ማስጠንቀቂያ: ${overall.percentWhole}% ጥቅም ላይ ውሏል · ${MoneyMath.formatAmount(overall.remainingSantim, primaryCode)} ቀርቷል$rolloverSuffix", "Akeekkachiisa: ${overall.percentWhole}% itti fayyadame · ${MoneyMath.formatAmount(overall.remainingSantim, primaryCode)} hafe$rolloverSuffix")
                 BudgetThreshold.NORMAL ->
-                  AppStrings.tr(lang, "${overall.percentWhole}% used · ${MoneyMath.formatEtb(overall.remainingSantim)} left$rolloverSuffix", "${overall.percentWhole}% ጥቅም ላይ ውሏል · ${MoneyMath.formatEtb(overall.remainingSantim)} ቀርቷል$rolloverSuffix", "${overall.percentWhole}% itti fayyadame · ${MoneyMath.formatEtb(overall.remainingSantim)} hafe$rolloverSuffix")
+                  AppStrings.tr(lang, "${overall.percentWhole}% used · ${MoneyMath.formatAmount(overall.remainingSantim, primaryCode)} left$rolloverSuffix", "${overall.percentWhole}% ጥቅም ላይ ውሏል · ${MoneyMath.formatAmount(overall.remainingSantim, primaryCode)} ቀርቷል$rolloverSuffix", "${overall.percentWhole}% itti fayyadame · ${MoneyMath.formatAmount(overall.remainingSantim, primaryCode)} hafe$rolloverSuffix")
               }
             LedgerProgressBar(
               label = AppStrings.tr(lang, "Total spending (incl. Fees)", "ጠቅላላ ወጪ (ክፍያን ጨምሮ)", "Baasii waliigalaa (kaffaltii dabalatee)"),
               currentSantim = overall.spentSantim,
               limitSantim = overall.limitSantim,
               subtitle = statusText,
+              currencyCode = primaryCode,
             )
             Surface(
               shape = RoundedCornerShape(12.dp),
@@ -261,7 +263,7 @@ fun BudgetScreen(
                   modifier = Modifier.weight(1f).padding(end = 8.dp),
                 )
                 Text(
-                  text = MoneyMath.formatEtb(overall.safeToSpendPerDay(uiState.daysRemainingInPeriod)),
+                  text = MoneyMath.formatAmount(overall.safeToSpendPerDay(uiState.daysRemainingInPeriod), primaryCode),
                   style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                   color =
                     if (overall.remainingSantim > 0L) MaterialTheme.colorScheme.onPrimaryContainer
@@ -281,14 +283,14 @@ fun BudgetScreen(
               verticalArrangement = Arrangement.spacedBy(4.dp),
             ) {
               Text(
-                text = "${AppStrings.fees(lang)}: ${MoneyMath.formatEtb(uiState.currentPeriodSummary.fees)}",
+                text = "${AppStrings.fees(lang)}: ${MoneyMath.formatAmount(uiState.currentPeriodSummary.fees, primaryCode)}",
                 style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.padding(end = 12.dp),
               )
               if (uiState.currentPeriodSummary.equbSavings > 0L) {
                 Text(
-                  text = "${AppStrings.tr(lang, "Equb savings", "እቁብ ቁጠባ", "Qusannaa iqqubii")}: ${MoneyMath.formatEtb(uiState.currentPeriodSummary.equbSavings)}",
+                  text = "${AppStrings.tr(lang, "Equb savings", "እቁብ ቁጠባ", "Qusannaa iqqubii")}: ${MoneyMath.formatAmount(uiState.currentPeriodSummary.equbSavings, primaryCode)}",
                   style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
                   color = ledgerColors.income,
                 )
@@ -392,15 +394,15 @@ fun BudgetScreen(
               val catName = categoriesById[progress.categoryId]?.name ?: AppStrings.category(lang)
               val catRolloverSuffix =
                 when {
-                  progress.rolloverSantim > 0L -> AppStrings.tr(lang, " · +${MoneyMath.formatEtb(progress.rolloverSantim)} rolled over", " · +${MoneyMath.formatEtb(progress.rolloverSantim)} ተሸጋግሯል", " · +${MoneyMath.formatEtb(progress.rolloverSantim)} darbe")
+                  progress.rolloverSantim > 0L -> AppStrings.tr(lang, " · +${MoneyMath.formatAmount(progress.rolloverSantim, primaryCode)} rolled over", " · +${MoneyMath.formatAmount(progress.rolloverSantim, primaryCode)} ተሸጋግሯል", " · +${MoneyMath.formatAmount(progress.rolloverSantim, primaryCode)} darbe")
                   progress.rolloverEnabled -> AppStrings.tr(lang, " · Rollover on", " · ማሸጋገር በርቷል", " · Dabarsi banameera")
                   else -> ""
                 }
               val statusNote =
                 when (progress.threshold) {
                   BudgetThreshold.EXCEEDED_100 -> AppStrings.tr(lang, "Over budget (${progress.percentWhole}%)$catRolloverSuffix", "ከበጀት አልፏል (${progress.percentWhole}%)$catRolloverSuffix", "Baajata darbe (${progress.percentWhole}%)$catRolloverSuffix")
-                  BudgetThreshold.WARNING_80 -> AppStrings.tr(lang, "80%+ warning · ${MoneyMath.formatEtb(progress.remainingSantim)} left$catRolloverSuffix", "80%+ ማስጠንቀቂያ · ${MoneyMath.formatEtb(progress.remainingSantim)} ቀርቷል$catRolloverSuffix", "80%+ akeekkachiisa · ${MoneyMath.formatEtb(progress.remainingSantim)} hafe$catRolloverSuffix")
-                  BudgetThreshold.NORMAL -> AppStrings.tr(lang, "${MoneyMath.formatEtb(progress.remainingSantim)} left$catRolloverSuffix", "${MoneyMath.formatEtb(progress.remainingSantim)} ቀርቷል$catRolloverSuffix", "${MoneyMath.formatEtb(progress.remainingSantim)} hafe$catRolloverSuffix")
+                  BudgetThreshold.WARNING_80 -> AppStrings.tr(lang, "80%+ warning · ${MoneyMath.formatAmount(progress.remainingSantim, primaryCode)} left$catRolloverSuffix", "80%+ ማስጠንቀቂያ · ${MoneyMath.formatAmount(progress.remainingSantim, primaryCode)} ቀርቷል$catRolloverSuffix", "80%+ akeekkachiisa · ${MoneyMath.formatAmount(progress.remainingSantim, primaryCode)} hafe$catRolloverSuffix")
+                  BudgetThreshold.NORMAL -> AppStrings.tr(lang, "${MoneyMath.formatAmount(progress.remainingSantim, primaryCode)} left$catRolloverSuffix", "${MoneyMath.formatAmount(progress.remainingSantim, primaryCode)} ቀርቷል$catRolloverSuffix", "${MoneyMath.formatAmount(progress.remainingSantim, primaryCode)} hafe$catRolloverSuffix")
                 }
               Column(
                 modifier =
@@ -414,6 +416,7 @@ fun BudgetScreen(
                   currentSantim = progress.spentSantim,
                   limitSantim = progress.limitSantim,
                   subtitle = statusNote,
+                  currencyCode = primaryCode,
                 )
               }
               if (idx < uiState.categoryBudgets.lastIndex) {
@@ -445,6 +448,7 @@ fun BudgetScreen(
               slices = slices,
               totalSantim = uiState.currentPeriodSummary.spending,
               centerLabel = AppStrings.spent(lang),
+              currencyCode = primaryCode,
             )
           }
         }
@@ -477,6 +481,7 @@ fun BudgetScreen(
               slices = incomeSlices,
               totalSantim = uiState.currentPeriodSummary.income,
               centerLabel = AppStrings.income(lang),
+              currencyCode = primaryCode,
             )
           }
         }
@@ -530,6 +535,7 @@ fun BudgetScreen(
         editingBudget = null
       },
       onDismiss = { editingBudget = null },
+      currencyCode = primaryCode,
     )
   }
 }
@@ -584,6 +590,7 @@ private fun BudgetLimitDialog(
   onCreateCategory: suspend (name: String, colorHex: Long) -> LedgerResult<Long>,
   onDelete: (categoryId: Long?) -> Unit,
   onDismiss: () -> Unit,
+  currencyCode: String = MoneyMath.CURRENCY_CODE,
 ) {
   val scope = rememberCoroutineScope()
   val lang = com.example.ui.util.LocalAppLanguage.current
@@ -794,6 +801,7 @@ private fun BudgetLimitDialog(
           label = AppStrings.tr(lang, "Monthly Limit", "ወርሃዊ ገደብ", "Daangaa Ji'aa"),
           isError = errorText != null,
           supportingText = errorText,
+          currencyCode = currencyCode,
           testTag = "budget_limit_input",
         )
         Row(
@@ -824,7 +832,7 @@ private fun BudgetLimitDialog(
           Text(
             text =
               if (existing != null && existing.rolloverSantim > 0L) {
-                AppStrings.tr(lang, "Includes +${MoneyMath.formatEtb(existing.rolloverSantim)} rolled over from last period.", "ካለፈው ጊዜ የተሸጋገረ +${MoneyMath.formatEtb(existing.rolloverSantim)} ያካትታል።", "Kan yeroo darbe irraa darbe +${MoneyMath.formatEtb(existing.rolloverSantim)} dabalata.")
+                AppStrings.tr(lang, "Includes +${MoneyMath.formatAmount(existing.rolloverSantim, currencyCode)} rolled over from last period.", "ካለፈው ጊዜ የተሸጋገረ +${MoneyMath.formatAmount(existing.rolloverSantim, currencyCode)} ያካትታል።", "Kan yeroo darbe irraa darbe +${MoneyMath.formatAmount(existing.rolloverSantim, currencyCode)} dabalata.")
               } else {
                 AppStrings.tr(lang, "Highlights when nearing or over your limit.", "ወደ ገደብዎ ሲቃረቡ ወይም ሲያልፉ ያሳያል።", "Daangaa yeroo dhiyaattu ykn dabartu agarsiisa.")
               },

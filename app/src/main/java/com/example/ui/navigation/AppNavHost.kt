@@ -342,6 +342,13 @@ fun BirrLedgerAppShell(
             onAddEntry = { showQuickSheet = true },
             onToggleAllBalances = viewModel::toggleAllBalances,
             onToggleAccountBalance = viewModel::toggleAccountBalanceVisibility,
+            onToggleCurrency = {
+              val next =
+                if (uiState.settings.primaryCurrency == com.example.domain.model.AppCurrency.ETB)
+                  com.example.domain.model.AppCurrency.USD
+                else com.example.domain.model.AppCurrency.ETB
+              viewModel.setPrimaryCurrency(next)
+            },
           )
         }
         composable(Routes.TRANSACTIONS) {
@@ -439,6 +446,8 @@ fun BirrLedgerAppShell(
             onSetThemeMode = viewModel::setThemeMode,
             onSetCalendarMode = viewModel::setCalendarMode,
             onSetAppLanguage = viewModel::setAppLanguage,
+            onSetPrimaryCurrency = viewModel::setPrimaryCurrency,
+            onSetUsdToEtbRate = viewModel::setUsdToEtbRateSantim,
           )
         }
         composable(Routes.REMINDERS) {

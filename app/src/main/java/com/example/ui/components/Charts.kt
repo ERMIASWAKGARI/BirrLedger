@@ -55,6 +55,7 @@ fun CategoryDonutChart(
   totalSantim: Long,
   modifier: Modifier = Modifier,
   centerLabel: String = "Spent",
+  currencyCode: String = MoneyMath.CURRENCY_CODE,
 ) {
   val trackColor = MaterialTheme.colorScheme.surfaceVariant
   val safeTotal = totalSantim.coerceAtLeast(1L)
@@ -134,7 +135,7 @@ fun CategoryDonutChart(
             overflow = TextOverflow.Ellipsis,
           )
           Text(
-            text = MoneyMath.CURRENCY_CODE,
+            text = currencyCode,
             style = MaterialTheme.typography.labelSmall,
             color = MaterialTheme.colorScheme.onSurfaceVariant,
             maxLines = 1,

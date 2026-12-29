@@ -221,11 +221,28 @@ class LedgerViewModel(
       lockManager.onSettingsLoaded(settings.appLockEnabled)
       DateFormatHelper.configure(settings.calendarMode, settings.appLanguage)
 
+      val accountsById = accounts.associateBy { it.id }
+      val primaryCode = settings.primaryCurrency.code
+      val rate = settings.usdToEtbRateSantim
+
       val snapshots = accounts.map { it.toSnapshot() }
       val records = transactions.map { it.toRecord() }
       val balances = BalanceCalculator.calculateAllBalances(snapshots, records)
-      val total = BalanceCalculator.calculateTotalBalance(snapshots, records)
       val activeAccounts = accounts.filterNot { it.archived }
+      val total =
+        activeAccounts.sumOf { acc ->
+          val bal = balances[acc.id] ?: acc.openingBalance
+          com.example.domain.money.MoneyMath.convertAmount(bal, acc.currency, primaryCode, rate)
+        }
+      val convertedRecords =
+        records.map { rec ->
+          val accCurrency = accountsById[rec.accountId]?.currency ?: com.example.domain.money.MoneyMath.CURRENCY_CODE
+          if (accCurrency.equals(primaryCode, ignoreCase = true)) rec
+          else rec.copy(
+            amount = com.example.domain.money.MoneyMath.convertAmount(rec.amount, accCurrency, primaryCode, rate),
+            fee = com.example.domain.money.MoneyMath.convertAmount(rec.fee, accCurrency, primaryCode, rate),
+          )
+        }
       val feesCategoryId = categories.firstOrNull { it.isSystemFees }?.id
 
       val now = System.currentTimeMillis()
@@ -233,8 +250,8 @@ class LedgerViewModel(
       val prevPeriod = BudgetCalculator.previousPeriod(period, settings.paydayStartDay)
       val daysLeft = BudgetCalculator.daysRemainingInPeriod(period, now)
 
-      val periodRecords = records.filter { it.occurredAt in period.startMillis until period.endMillisExclusive }
-      val prevPeriodRecords = records.filter { it.occurredAt in prevPeriod.startMillis until prevPeriod.endMillisExclusive }
+      val periodRecords = convertedRecords.filter { it.occurredAt in period.startMillis until period.endMillisExclusive }
+      val prevPeriodRecords = convertedRecords.filter { it.occurredAt in prevPeriod.startMillis until prevPeriod.endMillisExclusive }
 
       val summary = BalanceCalculator.summarizePeriod(periodRecords)
       val prevSummary = BalanceCalculator.summarizePeriod(prevPeriodRecords)
@@ -283,7 +300,7 @@ class LedgerViewModel(
 
       val monthlyReport =
         MonthlyReportCalculator.build(
-          transactions = records,
+          transactions = convertedRecords,
           currentPeriod = period,
           previousPeriod = prevPeriod,
           categoryNames = categories.associate { it.id to it.name },
@@ -291,7 +308,7 @@ class LedgerViewModel(
           feesCategoryId = feesCategoryId,
         )
 
-      val sixMonth = BudgetCalculator.cashFlowSeries(records, now, settings.paydayStartDay, count = 6)
+      val sixMonth = BudgetCalculator.cashFlowSeries(convertedRecords, now, settings.paydayStartDay, count = 6)
 
       DerivedLedgerState(
         accounts = accounts,
@@ -401,6 +418,7 @@ class LedgerViewModel(
     customTypeLabel: String? = null,
     iconKey: String? = null,
     colorHex: Long? = null,
+    currency: String = "ETB",
   ): LedgerResult<Long> {
     val cleanCustomType =
       customTypeLabel?.trim()?.replace(Regex("\\s+"), " ")?.takeIf { it.isNotEmpty() }?.take(32)
@@ -415,6 +433,7 @@ class LedgerViewModel(
         customTypeLabel = cleanCustomType,
         iconKey = iconKey,
         colorHex = colorHex,
+        currency = currency,
       )
     if (result is LedgerResult.Success) {
       if (cleanCustomType != null && AccountType.entries.none { it.displayName.equals(cleanCustomType, ignoreCase = true) }) {
@@ -685,6 +704,19 @@ class LedgerViewModel(
   fun toggleAccountBalanceVisibility(accountId: Long) {
     viewModelScope.launch {
       settingsDataStore.toggleAccountBalanceVisibility(accountId)
+    }
+  }
+
+  fun setPrimaryCurrency(currency: com.example.domain.model.AppCurrency) {
+    viewModelScope.launch {
+      settingsDataStore.setPrimaryCurrency(currency)
+    }
+  }
+
+  fun setUsdToEtbRateSantim(rateSantim: Long) {
+    viewModelScope.launch {
+      settingsDataStore.setUsdToEtbRateSantim(rateSantim)
+      _message.value = "Exchange rate updated."
     }
   }
 

@@ -16,6 +16,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CalendarMonth
+import androidx.compose.material.icons.rounded.CurrencyExchange
 import androidx.compose.material.icons.rounded.Language
 import androidx.compose.material.icons.rounded.Lock
 import androidx.compose.material.icons.rounded.Palette
@@ -28,6 +29,7 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
+import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Scaffold
 import androidx.compose.material3.SegmentedButton
 import androidx.compose.material3.SegmentedButtonDefaults
@@ -47,9 +49,13 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.unit.dp
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.ui.text.input.KeyboardType
+import com.example.domain.model.AppCurrency
 import com.example.domain.model.AppLanguage
 import com.example.domain.model.CalendarMode
 import com.example.domain.model.ThemeMode
+import com.example.domain.money.MoneyMath
 import com.example.platform.security.AuthAvailability
 import com.example.platform.security.BiometricAuthHelper
 import com.example.ui.components.LedgerListRow
@@ -69,6 +75,8 @@ fun SecurityScreen(
   onSetThemeMode: (ThemeMode) -> Unit,
   onSetCalendarMode: (CalendarMode) -> Unit,
   onSetAppLanguage: (AppLanguage) -> Unit,
+  onSetPrimaryCurrency: (AppCurrency) -> Unit = {},
+  onSetUsdToEtbRate: (Long) -> Unit = {},
 ) {
   BackHandler(onBack = onBack)
   val lang = LocalAppLanguage.current
@@ -77,6 +85,10 @@ fun SecurityScreen(
   var paydaySlider by remember(uiState.settings.paydayStartDay) {
     mutableFloatStateOf(uiState.settings.paydayStartDay.toFloat())
   }
+  var rateText by remember(uiState.settings.usdToEtbRateSantim) {
+    mutableStateOf(MoneyMath.santimToInputString(uiState.settings.usdToEtbRateSantim))
+  }
+  var rateError by remember { mutableStateOf<String?>(null) }
 
   Scaffold(
     topBar = {
@@ -302,6 +314,90 @@ fun SecurityScreen(
                   Text(language.displayName, maxLines = 1)
                 }
               }
+            }
+          }
+        }
+      }
+
+      item {
+        Card(
+          shape = RoundedCornerShape(20.dp),
+          colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
+        ) {
+          Column(modifier = Modifier.padding(16.dp)) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+              Icon(Icons.Rounded.CurrencyExchange, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+              Text(
+                AppStrings.tr(lang, "Currency & Rate", "ምንዛሬ እና ተመን", "Maallaqaa fi Gatii"),
+                style = MaterialTheme.typography.titleMedium,
+                modifier = Modifier.padding(start = 10.dp),
+              )
+            }
+            Spacer(Modifier.height(6.dp))
+            Text(
+              AppStrings.tr(
+                lang,
+                "Choose your main display currency for totals. Each account keeps its own currency.",
+                "ለጠቅላላ ድምር ዋና የማሳያ ምንዛሬዎን ይምረጡ። እያንዳንዱ ሂሳብ የራሱን ምንዛሬ ይይዛል።",
+                "Waliigalaaf maallaqa mul'atu filadhu. Herregni hundi maallaqa ofii qaba.",
+              ),
+              style = MaterialTheme.typography.bodySmall,
+              color = MaterialTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(10.dp))
+            SingleChoiceSegmentedButtonRow(modifier = Modifier.fillMaxWidth()) {
+              AppCurrency.entries.forEachIndexed { idx, curr ->
+                SegmentedButton(
+                  selected = uiState.settings.primaryCurrency == curr,
+                  onClick = { onSetPrimaryCurrency(curr) },
+                  shape = SegmentedButtonDefaults.itemShape(index = idx, count = AppCurrency.entries.size),
+                  modifier = Modifier.heightIn(min = 48.dp).testTag("currency_mode_${curr.code.lowercase()}"),
+                ) {
+                  Text("${curr.code} (${curr.symbol})", maxLines = 1)
+                }
+              }
+            }
+            Spacer(Modifier.height(12.dp))
+            OutlinedTextField(
+              value = rateText,
+              onValueChange = { next ->
+                val filtered = next.filter { ch -> ch.isDigit() || ch == '.' }
+                if (filtered.count { it == '.' } <= 1) {
+                  rateText = filtered
+                  rateError = null
+                }
+              },
+              label = {
+                Text(
+                  AppStrings.tr(
+                    lang,
+                    "Manual rate: 1 USD in ETB",
+                    "የእጅ ተመን: 1 ዶላር በብር",
+                    "Gatii harkaa: 1 USD birriidhaan",
+                  )
+                )
+              },
+              prefix = { Text("ETB ") },
+              singleLine = true,
+              isError = rateError != null,
+              supportingText = rateError?.let { { Text(it) } },
+              keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
+              modifier = Modifier.fillMaxWidth().testTag("usd_etb_rate_input"),
+            )
+            Spacer(Modifier.height(8.dp))
+            Button(
+              onClick = {
+                val parsed = MoneyMath.parseEtbToSantim(rateText)
+                if (parsed == null || parsed <= 0L) {
+                  rateError = AppStrings.tr(lang, "Enter a valid rate above 0.", "ከ0 በላይ ትክክለኛ ተመን ያስገቡ።", "Gatii sirrii 0 ol galchi.")
+                } else {
+                  rateError = null
+                  onSetUsdToEtbRate(parsed)
+                }
+              },
+              modifier = Modifier.heightIn(min = 48.dp).testTag("save_rate_button"),
+            ) {
+              Text(AppStrings.tr(lang, "Save Rate", "ተመን አስቀምጥ", "Gatii Olkaa'i"))
             }
           }
         }

@@ -99,6 +99,7 @@ fun AccountsScreen(
     customTypeLabel: String?,
     iconKey: String?,
     colorHex: Long?,
+    currency: String,
   ) -> LedgerResult<Long>,
   onAddCustomAccountType: suspend (String) -> LedgerResult<String>,
   onRemoveCustomAccountType: suspend (String) -> LedgerResult<Unit>,
@@ -202,8 +203,9 @@ fun AccountsScreen(
               subtitle =
                 buildString {
                   append(AppStrings.accountTypeDisplay(acc, lang))
+                  append(" · ${acc.currency}")
                   append(" · ${AppStrings.tr(lang, "Opening", "መጀመሪያ", "Jalqaba")} ")
-                  append(if (isHidden) "••••••" else MoneyMath.formatEtb(acc.openingBalance, includeCurrency = false))
+                  append(if (isHidden) "••••••" else MoneyMath.formatAmount(acc.openingBalance, acc.currency, includeCurrency = false))
                   if (acc.senderIdList().isNotEmpty()) {
                     append(" · SMS: ${acc.senderIdList().joinToString(", ")}")
                   }
@@ -220,7 +222,7 @@ fun AccountsScreen(
                 Row(verticalAlignment = Alignment.CenterVertically) {
                   Column(horizontalAlignment = Alignment.End) {
                     Text(
-                      text = if (isHidden) "${MoneyMath.CURRENCY_CODE} ••••••" else MoneyMath.formatEtb(currentBal),
+                      text = if (isHidden) "${acc.currency} ••••••" else MoneyMath.formatAmount(currentBal, acc.currency),
                       style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                       color = MaterialTheme.colorScheme.onSurface,
                       maxLines = 1,
@@ -396,6 +398,7 @@ private fun AccountEditorSheet(
     customTypeLabel: String?,
     iconKey: String?,
     colorHex: Long?,
+    currency: String,
   ) -> LedgerResult<Long>,
 ) {
   val lang = LocalAppLanguage.current
@@ -403,6 +406,7 @@ private fun AccountEditorSheet(
   val scope = rememberCoroutineScope()
 
   var name by remember { mutableStateOf(existing?.name.orEmpty()) }
+  var selectedCurrency by remember { mutableStateOf(existing?.appCurrency() ?: com.example.domain.model.AppCurrency.ETB) }
   var selectedType by remember { mutableStateOf(existing?.type ?: AccountType.TELEBIRR) }
   var selectedCustomType by remember { mutableStateOf(existing?.customTypeLabel?.takeIf { it.isNotBlank() }) }
   var selectedIconKey by remember { mutableStateOf(existing?.iconKey) }
@@ -457,6 +461,27 @@ private fun AccountEditorSheet(
         singleLine = true,
         modifier = Modifier.fillMaxWidth().testTag("account_name_input"),
       )
+
+      Spacer(Modifier.height(12.dp))
+      Text(
+        AppStrings.tr(lang, "Currency", "ምንዛሬ", "Maallaqa"),
+        style = MaterialTheme.typography.labelLarge,
+        color = MaterialTheme.colorScheme.onSurfaceVariant,
+      )
+      Spacer(Modifier.height(6.dp))
+      FlowRow(
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+      ) {
+        com.example.domain.model.AppCurrency.entries.forEach { curr ->
+          FilterChip(
+            selected = selectedCurrency == curr,
+            onClick = { selectedCurrency = curr },
+            label = { Text("${curr.code} · ${curr.displayName}") },
+            modifier = Modifier.heightIn(min = 48.dp).testTag("account_currency_${curr.code.lowercase()}"),
+          )
+        }
+      }
 
       Spacer(Modifier.height(12.dp))
       Text(AppStrings.type(lang), style = MaterialTheme.typography.labelLarge, color = MaterialTheme.colorScheme.onSurfaceVariant)
@@ -656,6 +681,7 @@ private fun AccountEditorSheet(
         },
         label = AppStrings.tr(lang, "Opening Balance (optional)", "መጀመሪያ ቀሪ (አማራጭ)", "Haftee Jalqabaa (filannoo)"),
         testTag = "account_opening_balance_input",
+        currencyCode = selectedCurrency.code,
       )
 
       Spacer(Modifier.height(12.dp))
@@ -695,6 +721,7 @@ private fun AccountEditorSheet(
                   selectedCustomType,
                   selectedIconKey,
                   selectedColorHex,
+                  selectedCurrency.code,
                 )
               isSaving = false
               if (res is LedgerResult.Success) onDismiss()

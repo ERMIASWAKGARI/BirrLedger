@@ -42,5 +42,7 @@ my-upload-key.jks
 app/release/
 app/debug/
 
-# AI Studio local preview artifacts
+# AI Studio local preview & session artifacts
 .android-preview/
+.aistudio/
+public/assets/aistudio/

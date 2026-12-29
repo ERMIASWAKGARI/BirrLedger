@@ -158,6 +158,7 @@ fun QuickCashEntrySheet(
           isError = errorText != null,
           supportingText = errorText,
           testTag = "quick_amount_input",
+          currencyCode = defaultAccount.currency,
         )
         Spacer(Modifier.height(14.dp))
         Text(
@@ -407,6 +408,8 @@ fun TransactionEditorSheet(
         }
       }
 
+      val selectedCurrencyCode =
+        accounts.firstOrNull { it.id == selectedAccountId }?.currency ?: MoneyMath.CURRENCY_CODE
       Spacer(Modifier.height(14.dp))
       MoneyField(
         value = amountText,
@@ -416,6 +419,7 @@ fun TransactionEditorSheet(
         },
         label = AppStrings.amount(lang),
         testTag = "tx_amount_input",
+        currencyCode = selectedCurrencyCode,
       )
 
       Spacer(Modifier.height(10.dp))
@@ -427,6 +431,7 @@ fun TransactionEditorSheet(
         },
         label = AppStrings.tr(lang, "Fee / Service Charge (optional, counts as Fees)", "ክፍያ / አገልግሎት ክፍያ (አማራጭ)", "Kaffaltii tajaajilaa (filannoo)"),
         testTag = "tx_fee_input",
+        currencyCode = selectedCurrencyCode,
       )
 
       Spacer(Modifier.height(12.dp))

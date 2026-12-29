@@ -24,7 +24,11 @@ data class AccountEntity(
   @ColumnInfo(name = "custom_type_label") val customTypeLabel: String? = null,
   @ColumnInfo(name = "icon_key") val iconKey: String? = null,
   @ColumnInfo(name = "color_hex") val colorHex: Long? = null,
+  @ColumnInfo(name = "currency", defaultValue = "ETB") val currency: String = "ETB",
 ) {
+  fun appCurrency(): com.example.domain.model.AppCurrency =
+    com.example.domain.model.AppCurrency.fromCode(currency)
+
   fun typeDisplayName(): String = customTypeLabel?.takeIf { it.isNotBlank() } ?: type.displayName
 
   fun senderIdList(): List<String> =

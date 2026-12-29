@@ -96,6 +96,16 @@ enum class AppLanguage(val displayName: String, val localeTag: String) {
   OM("Afaan Oromoo", "om"),
 }
 
+enum class AppCurrency(val code: String, val displayName: String, val symbol: String) {
+  ETB("ETB", "Ethiopian Birr", "ETB"),
+  USD("USD", "US Dollar", "$");
+
+  companion object {
+    fun fromCode(raw: String?): AppCurrency =
+      entries.firstOrNull { it.code.equals(raw?.trim(), ignoreCase = true) } ?: ETB
+  }
+}
+
 data class AccountSnapshot(
   val id: Long,
   val openingBalance: Long,

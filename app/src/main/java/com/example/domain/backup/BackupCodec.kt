@@ -434,6 +434,7 @@ object BackupCodec {
     a.customTypeLabel?.takeIf { it.isNotBlank() }?.let { put("customTypeLabel", JsonString(it)) }
     a.iconKey?.takeIf { it.isNotBlank() }?.let { put("iconKey", JsonString(it)) }
     a.colorHex?.let { put("colorHex", JsonLong(it)) }
+    put("currency", JsonString(com.example.domain.model.AppCurrency.fromCode(a.currency).code))
   }
 
   private fun encodeCategory(c: CategoryEntity) = MinimalJson.obj {
@@ -595,6 +596,7 @@ object BackupCodec {
         o.optString("customTypeLabel")?.trim()?.replace(Regex("\\s+"), " ")?.takeIf { it.isNotEmpty() }?.take(32),
       iconKey = o.optString("iconKey")?.trim()?.takeIf { it.isNotEmpty() }?.take(32),
       colorHex = o.optLong("colorHex"),
+      currency = com.example.domain.model.AppCurrency.fromCode(o.optString("currency")).code,
     )
   }
 

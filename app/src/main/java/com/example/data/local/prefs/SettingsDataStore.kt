@@ -6,8 +6,10 @@ import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.intPreferencesKey
+import androidx.datastore.preferences.core.longPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
+import com.example.domain.model.AppCurrency
 import com.example.domain.model.AppLanguage
 import com.example.domain.model.CalendarMode
 import com.example.domain.model.ThemeMode
@@ -34,11 +36,17 @@ data class AppSettings(
   val appLanguage: AppLanguage = AppLanguage.EN,
   val hideBalances: Boolean = false,
   val balanceVisibilityOverrides: Set<Long> = emptySet(),
+  val primaryCurrency: AppCurrency = AppCurrency.ETB,
+  val usdToEtbRateSantim: Long = DEFAULT_USD_TO_ETB_RATE_SANTIM,
 ) {
   /** Returns true when a specific account's balance should be masked. */
   fun isAccountBalanceHidden(accountId: Long): Boolean {
     val isOverridden = accountId in balanceVisibilityOverrides
     return if (hideBalances) !isOverridden else isOverridden
+  }
+
+  companion object {
+    const val DEFAULT_USD_TO_ETB_RATE_SANTIM: Long = 12500L // 1 USD = 125.00 ETB (editable manual rate)
   }
 }
 
@@ -60,6 +68,8 @@ class SettingsDataStore(private val context: Context) {
     val APP_LANGUAGE = stringPreferencesKey("app_language")
     val HIDE_BALANCES = booleanPreferencesKey("hide_balances")
     val BALANCE_VISIBILITY_OVERRIDES = stringPreferencesKey("balance_visibility_overrides")
+    val PRIMARY_CURRENCY = stringPreferencesKey("primary_currency")
+    val USD_TO_ETB_RATE_SANTIM = longPreferencesKey("usd_to_etb_rate_santim")
   }
 
   val settings: Flow<AppSettings> =
@@ -105,6 +115,10 @@ class SettingsDataStore(private val context: Context) {
             ?.mapNotNull { it.trim().toLongOrNull() }
             ?.toSet()
             ?: emptySet(),
+        primaryCurrency = AppCurrency.fromCode(prefs[Keys.PRIMARY_CURRENCY]),
+        usdToEtbRateSantim =
+          (prefs[Keys.USD_TO_ETB_RATE_SANTIM] ?: AppSettings.DEFAULT_USD_TO_ETB_RATE_SANTIM)
+            .coerceAtLeast(100L),
       )
     }
 
@@ -220,5 +234,14 @@ class SettingsDataStore(private val context: Context) {
       }
       prefs[Keys.BALANCE_VISIBILITY_OVERRIDES] = current.joinToString(",")
     }
+  }
+
+  suspend fun setPrimaryCurrency(currency: AppCurrency) {
+    context.birrLedgerDataStore.edit { it[Keys.PRIMARY_CURRENCY] = currency.code }
+  }
+
+  suspend fun setUsdToEtbRateSantim(rateSantim: Long) {
+    if (rateSantim <= 0L) return
+    context.birrLedgerDataStore.edit { it[Keys.USD_TO_ETB_RATE_SANTIM] = rateSantim }
   }
 }

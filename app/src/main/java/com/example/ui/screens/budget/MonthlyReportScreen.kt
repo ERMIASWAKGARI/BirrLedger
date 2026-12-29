@@ -70,6 +70,7 @@ fun MonthlyReportScreen(
   val scope = rememberCoroutineScope()
   val ledgerColors = LocalLedgerColors.current
   val lang = uiState.settings.appLanguage
+  val primaryCode = uiState.settings.primaryCurrency.code
   val report = uiState.monthlyReport
 
   var isExporting by remember { mutableStateOf(false) }
@@ -191,7 +192,7 @@ fun MonthlyReportScreen(
               ) {
                 Text(AppStrings.tr(lang, "Savings rate", "የቁጠባ መጠን", "Hamma qusannaa"), style = MaterialTheme.typography.labelLarge)
                 Text(
-                  text = if (rate != null) "$rate% (${MoneyMath.formatEtb(report.currentNetSavings)})" else MoneyMath.formatEtb(report.currentNetSavings),
+                  text = if (rate != null) "$rate% (${MoneyMath.formatAmount(report.currentNetSavings, primaryCode)})" else MoneyMath.formatAmount(report.currentNetSavings, primaryCode),
                   style = MaterialTheme.typography.titleMedium.copy(fontFeatureSettings = "tnum"),
                   fontWeight = FontWeight.SemiBold,
                 )
@@ -230,6 +231,7 @@ fun MonthlyReportScreen(
               previous = report.previousSummary.income,
               deltaPercent = report.incomeDeltaPercent,
               positiveIsGood = true,
+              currencyCode = primaryCode,
               incomeColor = ledgerColors.income,
               expenseColor = ledgerColors.expense,
             )
@@ -240,6 +242,7 @@ fun MonthlyReportScreen(
               previous = report.previousSummary.spending,
               deltaPercent = report.spendingDeltaPercent,
               positiveIsGood = false,
+              currencyCode = primaryCode,
               incomeColor = ledgerColors.income,
               expenseColor = ledgerColors.expense,
             )
@@ -250,6 +253,7 @@ fun MonthlyReportScreen(
               previous = report.previousSummary.fees,
               deltaPercent = report.feesDeltaPercent,
               positiveIsGood = false,
+              currencyCode = primaryCode,
               incomeColor = ledgerColors.income,
               expenseColor = ledgerColors.expense,
             )
@@ -263,6 +267,7 @@ fun MonthlyReportScreen(
           title = AppStrings.tr(lang, "Top Categories", "ዋና ምድቦች", "Gosa Gurguddoo"),
           emptyText = AppStrings.tr(lang, "No spending recorded this period.", "በዚህ ጊዜ ምንም ወጪ አልተመዘገበም።", "Yeroo kana baasiin hin galmaa'ne."),
           items = report.topCategories,
+          currencyCode = primaryCode,
         )
       }
 
@@ -272,6 +277,7 @@ fun MonthlyReportScreen(
           title = AppStrings.tr(lang, "Top Merchants", "ዋና ነጋዴዎች", "Daldaltoota Gurguddoo"),
           emptyText = AppStrings.tr(lang, "No merchants recorded this period.", "በዚህ ጊዜ ምንም ነጋዴ አልተመዘገበም።", "Yeroo kana daldalaan hin galmaa'ne."),
           items = report.topMerchants,
+          currencyCode = primaryCode,
         )
       }
     }
@@ -285,6 +291,7 @@ private fun ComparisonRow(
   previous: Long,
   deltaPercent: Int?,
   positiveIsGood: Boolean,
+  currencyCode: String,
   incomeColor: androidx.compose.ui.graphics.Color,
   expenseColor: androidx.compose.ui.graphics.Color,
 ) {
@@ -310,14 +317,14 @@ private fun ComparisonRow(
     Column(modifier = Modifier.weight(1f).padding(end = 8.dp)) {
       Text(label, style = MaterialTheme.typography.titleSmall)
       Text(
-        text = AppStrings.tr(lang, "Last period: ${MoneyMath.formatEtb(previous)}", "ያለፈው ጊዜ: ${MoneyMath.formatEtb(previous)}", "Yeroo darbe: ${MoneyMath.formatEtb(previous)}"),
+        text = AppStrings.tr(lang, "Last period: ${MoneyMath.formatAmount(previous, currencyCode)}", "ያለፈው ጊዜ: ${MoneyMath.formatAmount(previous, currencyCode)}", "Yeroo darbe: ${MoneyMath.formatAmount(previous, currencyCode)}"),
         style = MaterialTheme.typography.bodySmall.copy(fontFeatureSettings = "tnum"),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
     }
     Column(horizontalAlignment = Alignment.End) {
       Text(
-        text = MoneyMath.formatEtb(current),
+        text = MoneyMath.formatAmount(current, currencyCode),
         style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -336,6 +343,7 @@ private fun RankedListCard(
   title: String,
   emptyText: String,
   items: List<RankedAmountItem>,
+  currencyCode: String,
 ) {
   Card(
     shape = RoundedCornerShape(20.dp),
@@ -368,7 +376,7 @@ private fun RankedListCard(
               )
             }
             Text(
-              text = MoneyMath.formatEtb(item.amountSantim),
+              text = MoneyMath.formatAmount(item.amountSantim, currencyCode),
               style = MaterialTheme.typography.titleSmall.copy(fontFeatureSettings = "tnum"),
               maxLines = 1,
             )

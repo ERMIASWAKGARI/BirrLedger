@@ -90,12 +90,15 @@ fun HomeScreen(
   onAddEntry: () -> Unit,
   onToggleAllBalances: () -> Unit = {},
   onToggleAccountBalance: (Long) -> Unit = {},
+  onToggleCurrency: () -> Unit = {},
   modifier: Modifier = Modifier,
 ) {
   val ledgerColors = LocalLedgerColors.current
   val accountsById = uiState.accounts.associateBy { it.id }
   val categoriesById = uiState.categories.associateBy { it.id }
   val lang = uiState.settings.appLanguage
+  val primaryCode = uiState.settings.primaryCurrency.code
+  val usdToEtbRateSantim = uiState.settings.usdToEtbRateSantim
   val upcomingItems =
     remember(uiState.activeBills, uiState.activeEqubs, uiState.equbPayments, lang) {
       val today = RecurrenceCalculator.todayIso()
@@ -182,10 +185,16 @@ fun HomeScreen(
         Surface(
           shape = RoundedCornerShape(12.dp),
           color = MaterialTheme.colorScheme.secondaryContainer,
-          modifier = Modifier.heightIn(min = 36.dp),
+          modifier =
+            Modifier
+              .minimumInteractiveComponentSize()
+              .heightIn(min = 36.dp)
+              .clip(RoundedCornerShape(12.dp))
+              .clickable(onClick = onToggleCurrency)
+              .testTag("home_currency_toggle"),
         ) {
           Text(
-            text = "ETB",
+            text = primaryCode,
             style = MaterialTheme.typography.labelLarge,
             color = MaterialTheme.colorScheme.onSecondaryContainer,
             maxLines = 1,
@@ -260,8 +269,8 @@ fun HomeScreen(
             val fontScale = LocalDensity.current.fontScale
             val isTotalHidden = uiState.settings.hideBalances
             val totalBalanceText =
-              if (isTotalHidden) "${MoneyMath.CURRENCY_CODE} ••••••"
-              else MoneyMath.formatEtb(uiState.totalBalance)
+              if (isTotalHidden) "$primaryCode ••••••"
+              else MoneyMath.formatAmount(uiState.totalBalance, primaryCode)
             val balanceStyle =
               when {
                 maxWidth < 270.dp || (fontScale > 1.25f && totalBalanceText.length > 11) ->
@@ -335,18 +344,24 @@ fun HomeScreen(
               ) {
                 HeroStat(
                   label = AppStrings.income(uiState.settings.appLanguage),
-                  value = MoneyMath.formatEtb(uiState.currentPeriodSummary.income, includeCurrency = false),
+                  value =
+                    if (isTotalHidden) "••••••"
+                    else MoneyMath.formatEtb(uiState.currentPeriodSummary.income, includeCurrency = false),
                   tint = Color(0xFF9AF0CE),
                 )
                 HeroStat(
                   label = AppStrings.spending(uiState.settings.appLanguage),
-                  value = MoneyMath.formatEtb(uiState.currentPeriodSummary.spending, includeCurrency = false),
+                  value =
+                    if (isTotalHidden) "••••••"
+                    else MoneyMath.formatEtb(uiState.currentPeriodSummary.spending, includeCurrency = false),
                   tint = Color(0xFFFFC1BA),
                 )
                 if (uiState.currentPeriodSummary.fees > 0L) {
                   HeroStat(
                     label = AppStrings.fees(uiState.settings.appLanguage),
-                    value = MoneyMath.formatEtb(uiState.currentPeriodSummary.fees, includeCurrency = false),
+                    value =
+                      if (isTotalHidden) "••••••"
+                      else MoneyMath.formatEtb(uiState.currentPeriodSummary.fees, includeCurrency = false),
                     tint = Color(0xFFF2C869),
                   )
                 }
@@ -372,7 +387,9 @@ fun HomeScreen(
                       overflow = TextOverflow.Ellipsis,
                     )
                     Text(
-                      text = MoneyMath.formatEtb(safePerDay),
+                      text =
+                        if (isTotalHidden) "$primaryCode ••••••"
+                        else MoneyMath.formatAmount(safePerDay, primaryCode),
                       style = MaterialTheme.typography.labelLarge.copy(fontFeatureSettings = "tnum"),
                       color = if (overall.remainingSantim > 0L) Color(0xFF9AF0CE) else Color(0xFFFFC1BA),
                       maxLines = 1,
@@ -399,6 +416,8 @@ fun HomeScreen(
             AccountMiniCard(
               account = acc,
               balance = bal,
+              displayCurrencyCode = primaryCode,
+              usdToEtbRateSantim = usdToEtbRateSantim,
               isHidden = uiState.settings.isAccountBalanceHidden(acc.id),
               onToggleVisibility = { onToggleAccountBalance(acc.id) },
               onClick = onManageAccounts,
@@ -478,23 +497,23 @@ fun HomeScreen(
                 BudgetThreshold.EXCEEDED_100 ->
                   AppStrings.tr(
                     lang,
-                    "Over budget by ${MoneyMath.formatEtb(-overall.remainingSantim)}",
-                    "በ${MoneyMath.formatEtb(-overall.remainingSantim)} ከበጀት አልፏል",
-                    "Baajata irra ${MoneyMath.formatEtb(-overall.remainingSantim)} darbe",
+                    "Over budget by ${MoneyMath.formatAmount(-overall.remainingSantim, primaryCode)}",
+                    "በ${MoneyMath.formatAmount(-overall.remainingSantim, primaryCode)} ከበጀት አልፏል",
+                    "Baajata irra ${MoneyMath.formatAmount(-overall.remainingSantim, primaryCode)} darbe",
                   )
                 BudgetThreshold.WARNING_80 ->
                   AppStrings.tr(
                     lang,
-                    "Warning: ${overall.percentWhole}% used · ${MoneyMath.formatEtb(overall.remainingSantim)} left",
-                    "ማስጠንቀቂያ: ${overall.percentWhole}% ጥቅም ላይ ውሏል · ${MoneyMath.formatEtb(overall.remainingSantim)} ቀርቷል",
-                    "Akeekkachiisa: ${overall.percentWhole}% itti fayyadame · ${MoneyMath.formatEtb(overall.remainingSantim)} hafe",
+                    "Warning: ${overall.percentWhole}% used · ${MoneyMath.formatAmount(overall.remainingSantim, primaryCode)} left",
+                    "ማስጠንቀቂያ: ${overall.percentWhole}% ጥቅም ላይ ውሏል · ${MoneyMath.formatAmount(overall.remainingSantim, primaryCode)} ቀርቷል",
+                    "Akeekkachiisa: ${overall.percentWhole}% itti fayyadame · ${MoneyMath.formatAmount(overall.remainingSantim, primaryCode)} hafe",
                   )
                 BudgetThreshold.NORMAL ->
                   AppStrings.tr(
                     lang,
-                    "${overall.percentWhole}% used · ${MoneyMath.formatEtb(overall.remainingSantim)} remaining",
-                    "${overall.percentWhole}% ጥቅም ላይ ውሏል · ${MoneyMath.formatEtb(overall.remainingSantim)} ቀርቷል",
-                    "${overall.percentWhole}% itti fayyadame · ${MoneyMath.formatEtb(overall.remainingSantim)} hafe",
+                    "${overall.percentWhole}% used · ${MoneyMath.formatAmount(overall.remainingSantim, primaryCode)} remaining",
+                    "${overall.percentWhole}% ጥቅም ላይ ውሏል · ${MoneyMath.formatAmount(overall.remainingSantim, primaryCode)} ቀርቷል",
+                    "${overall.percentWhole}% itti fayyadame · ${MoneyMath.formatAmount(overall.remainingSantim, primaryCode)} hafe",
                   )
               }
             LedgerProgressBar(
@@ -502,22 +521,23 @@ fun HomeScreen(
               currentSantim = overall.spentSantim,
               limitSantim = overall.limitSantim,
               subtitle = statusText,
+              currencyCode = primaryCode,
             )
           } else {
             Text(
               text = AppStrings.tr(
                 lang,
-                "Spent ${MoneyMath.formatEtb(uiState.currentPeriodSummary.spending)} this period" +
+                "Spent ${MoneyMath.formatAmount(uiState.currentPeriodSummary.spending, primaryCode)} this period" +
                   if (uiState.currentPeriodSummary.fees > 0L)
-                    " (${MoneyMath.formatEtb(uiState.currentPeriodSummary.fees)} in fees)"
+                    " (${MoneyMath.formatAmount(uiState.currentPeriodSummary.fees, primaryCode)} in fees)"
                   else "",
-                "በዚህ ጊዜ ${MoneyMath.formatEtb(uiState.currentPeriodSummary.spending)} ወጥቷል" +
+                "በዚህ ጊዜ ${MoneyMath.formatAmount(uiState.currentPeriodSummary.spending, primaryCode)} ወጥቷል" +
                   if (uiState.currentPeriodSummary.fees > 0L)
-                    " (${MoneyMath.formatEtb(uiState.currentPeriodSummary.fees)} ክፍያ)"
+                    " (${MoneyMath.formatAmount(uiState.currentPeriodSummary.fees, primaryCode)} ክፍያ)"
                   else "",
-                "Yeroo kana ${MoneyMath.formatEtb(uiState.currentPeriodSummary.spending)} baheera" +
+                "Yeroo kana ${MoneyMath.formatAmount(uiState.currentPeriodSummary.spending, primaryCode)} baheera" +
                   if (uiState.currentPeriodSummary.fees > 0L)
-                    " (${MoneyMath.formatEtb(uiState.currentPeriodSummary.fees)} kaffaltii)"
+                    " (${MoneyMath.formatAmount(uiState.currentPeriodSummary.fees, primaryCode)} kaffaltii)"
                   else "",
               ),
               style = MaterialTheme.typography.bodyMedium,
@@ -758,19 +778,31 @@ private fun HeroStat(label: String, value: String, tint: Color) {
 private fun AccountMiniCard(
   account: AccountEntity,
   balance: Long,
+  displayCurrencyCode: String,
+  usdToEtbRateSantim: Long,
   isHidden: Boolean,
   onToggleVisibility: () -> Unit,
   onClick: () -> Unit,
 ) {
   val lang = com.example.ui.util.LocalAppLanguage.current
+  val isDifferentCurrency = !account.currency.equals(displayCurrencyCode, ignoreCase = true)
+  val convertedBalance =
+    MoneyMath.convertAmount(balance, account.currency, displayCurrencyCode, usdToEtbRateSantim)
   val displayBalance =
-    if (isHidden) "${MoneyMath.CURRENCY_CODE} ••••••"
-    else MoneyMath.formatEtb(balance)
+    if (isHidden) "$displayCurrencyCode ••••••"
+    else MoneyMath.formatAmount(convertedBalance, displayCurrencyCode)
+  val typeLabel = AppStrings.accountTypeDisplay(account, lang)
+  val subtitleText =
+    when {
+      !isDifferentCurrency -> typeLabel
+      isHidden -> "$typeLabel · ${account.currency}"
+      else -> "$typeLabel · ${MoneyMath.formatAmount(balance, account.currency)}"
+    }
 
   Card(
     shape = RoundedCornerShape(16.dp),
     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-    modifier = Modifier.widthIn(min = 168.dp, max = 196.dp).clickable(onClick = onClick),
+    modifier = Modifier.widthIn(min = 168.dp, max = 216.dp).clickable(onClick = onClick),
   ) {
     Column(modifier = Modifier.padding(start = 14.dp, top = 12.dp, end = 4.dp, bottom = 12.dp)) {
       Row(
@@ -817,8 +849,8 @@ private fun AccountMiniCard(
         }
       }
       Text(
-        text = AppStrings.accountTypeDisplay(account, lang),
-        style = MaterialTheme.typography.labelSmall,
+        text = subtitleText,
+        style = MaterialTheme.typography.labelSmall.copy(fontFeatureSettings = "tnum"),
         color = MaterialTheme.colorScheme.onSurfaceVariant,
         maxLines = 1,
         overflow = TextOverflow.Ellipsis,
@@ -840,7 +872,9 @@ fun TransactionRowItem(
 ) {
   val lang = com.example.ui.util.LocalAppLanguage.current
   val category = tx.categoryId?.let { categoriesById[it] }
-  val fromAcc = accountsById[tx.accountId]?.name ?: AppStrings.tr(lang, "Unknown", "ያልታወቀ", "Hin beekamne")
+  val fromAccEntity = accountsById[tx.accountId]
+  val txCurrency = fromAccEntity?.currency ?: MoneyMath.CURRENCY_CODE
+  val fromAcc = fromAccEntity?.name ?: AppStrings.tr(lang, "Unknown", "ያልታወቀ", "Hin beekamne")
   val toAcc = tx.toAccountId?.let { accountsById[it]?.name }
 
   val title =
@@ -865,11 +899,11 @@ fun TransactionRowItem(
   val (amountText, amountColor) =
     when (tx.type) {
       TransactionType.INCOME, TransactionType.BORROW, TransactionType.EQUB_PAYOUT ->
-        "+${MoneyMath.formatEtb(tx.amount)}" to incomeColor
+        "+${MoneyMath.formatAmount(tx.amount, txCurrency)}" to incomeColor
       TransactionType.TRANSFER ->
-        MoneyMath.formatEtb(tx.amount) to transferColor
+        MoneyMath.formatAmount(tx.amount, txCurrency) to transferColor
       else ->
-        "-${MoneyMath.formatEtb(tx.amount)}" to expenseColor
+        "-${MoneyMath.formatAmount(tx.amount, txCurrency)}" to expenseColor
     }
   val icon =
     if (tx.type == TransactionType.TRANSFER) Icons.Rounded.SwapHoriz
@@ -885,7 +919,7 @@ fun TransactionRowItem(
     iconTint = tint,
     trailingTitle = amountText,
     trailingSubtitle =
-      if (tx.fee > 0L) "${AppStrings.tr(lang, "Fee", "ክፍያ", "Kaffaltii")} ${MoneyMath.formatEtb(tx.fee, includeCurrency = false)}"
+      if (tx.fee > 0L) "${AppStrings.tr(lang, "Fee", "ክፍያ", "Kaffaltii")} ${MoneyMath.formatAmount(tx.fee, txCurrency, includeCurrency = false)}"
       else DateFormatHelper.formatShortDate(tx.occurredAt),
     trailingColor = amountColor,
     onClick = onClick,

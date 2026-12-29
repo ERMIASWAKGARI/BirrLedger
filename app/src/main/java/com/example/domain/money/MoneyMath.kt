@@ -23,7 +23,9 @@ object MoneyMath {
         .trim()
         .replace(",", "")
         .replace("ETB", "", ignoreCase = true)
+        .replace("USD", "", ignoreCase = true)
         .replace("Br", "", ignoreCase = true)
+        .replace("$", "")
         .replace(" ", "")
     if (cleaned.isEmpty() || cleaned == "." || cleaned == "-" || cleaned == "+") return null
 
@@ -59,22 +61,64 @@ object MoneyMath {
     santim: Long,
     includeCurrency: Boolean = true,
     showPlusSign: Boolean = false,
-  ): String {
-    val isNegative = santim < 0L
-    val absSantim = kotlin.math.abs(santim)
-    val birr = absSantim / SANTIM_PER_BIRR
-    val remSantim = absSantim % SANTIM_PER_BIRR
+  ): String = formatAmount(santim, CURRENCY_CODE, includeCurrency, showPlusSign)
 
-    val birrFormatted = addThousandsSeparators(birr)
-    val fracFormatted = remSantim.toString().padStart(2, '0')
+  /**
+   * Formats minor units (santim/cents) with the given ISO currency code (e.g. "ETB 1,250.50", "USD 45.00").
+   */
+  fun formatAmount(
+    minorUnits: Long,
+    currencyCode: String,
+    includeCurrency: Boolean = true,
+    showPlusSign: Boolean = false,
+  ): String {
+    val isNegative = minorUnits < 0L
+    val absUnits = kotlin.math.abs(minorUnits)
+    val whole = absUnits / SANTIM_PER_BIRR
+    val frac = absUnits % SANTIM_PER_BIRR
+
+    val wholeFormatted = addThousandsSeparators(whole)
+    val fracFormatted = frac.toString().padStart(2, '0')
     val sign =
       when {
         isNegative -> "-"
-        showPlusSign && santim > 0L -> "+"
+        showPlusSign && minorUnits > 0L -> "+"
         else -> ""
       }
-    val prefix = if (includeCurrency) "$CURRENCY_CODE " else ""
-    return "$sign$prefix$birrFormatted.$fracFormatted"
+    val code = currencyCode.ifBlank { CURRENCY_CODE }.uppercase()
+    val prefix = if (includeCurrency) "$code " else ""
+    return "$sign$prefix$wholeFormatted.$fracFormatted"
+  }
+
+  /**
+   * Converts integer minor units between ETB and USD using a manual rate (ETB per 1 USD in santim).
+   * Uses BigDecimal integer arithmetic with HALF_UP rounding to avoid floating-point drift.
+   */
+  fun convertAmount(
+    minorUnits: Long,
+    fromCurrency: String,
+    toCurrency: String,
+    usdToEtbRateSantim: Long,
+  ): Long {
+    val from = fromCurrency.ifBlank { CURRENCY_CODE }.uppercase()
+    val to = toCurrency.ifBlank { CURRENCY_CODE }.uppercase()
+    if (from == to || minorUnits == 0L || usdToEtbRateSantim <= 0L) return minorUnits
+
+    val amount = BigDecimal.valueOf(minorUnits)
+    val rate = BigDecimal.valueOf(usdToEtbRateSantim)
+    val hundred = BigDecimal.valueOf(SANTIM_PER_BIRR)
+
+    val converted =
+      when {
+        from == "USD" && to == "ETB" -> amount.multiply(rate).divide(hundred, 0, RoundingMode.HALF_UP)
+        from == "ETB" && to == "USD" -> amount.multiply(hundred).divide(rate, 0, RoundingMode.HALF_UP)
+        else -> amount
+      }
+    return try {
+      converted.longValueExact().coerceIn(-MAX_AMOUNT_SANTIM, MAX_AMOUNT_SANTIM)
+    } catch (_: ArithmeticException) {
+      if (minorUnits > 0L) MAX_AMOUNT_SANTIM else -MAX_AMOUNT_SANTIM
+    }
   }
 
   /** Converts santim to editable text suitable for a money input field (e.g., "1250.50" or "500"). */

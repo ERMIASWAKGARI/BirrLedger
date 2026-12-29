@@ -53,6 +53,7 @@ fun MoneyField(
   isError: Boolean = false,
   supportingText: String? = null,
   testTag: String = "money_field",
+  currencyCode: String = MoneyMath.CURRENCY_CODE,
 ) {
   OutlinedTextField(
     value = value,
@@ -65,7 +66,7 @@ fun MoneyField(
     label = { Text(label) },
     prefix = {
       Text(
-        text = "${MoneyMath.CURRENCY_CODE} ",
+        text = "${currencyCode.uppercase()} ",
         style = MaterialTheme.typography.titleMedium,
         color = MaterialTheme.colorScheme.onSurfaceVariant,
       )
@@ -91,6 +92,7 @@ fun LedgerProgressBar(
   limitSantim: Long,
   modifier: Modifier = Modifier,
   subtitle: String? = null,
+  currencyCode: String = MoneyMath.CURRENCY_CODE,
 ) {
   val ledgerColors = LocalLedgerColors.current
   val ratio =
@@ -105,9 +107,9 @@ fun LedgerProgressBar(
 
   val amountSummary =
     if (limitSantim > 0L) {
-      "${MoneyMath.formatEtb(currentSantim)} / ${MoneyMath.formatEtb(limitSantim)}"
+      "${MoneyMath.formatAmount(currentSantim, currencyCode)} / ${MoneyMath.formatAmount(limitSantim, currencyCode)}"
     } else {
-      MoneyMath.formatEtb(currentSantim)
+      MoneyMath.formatAmount(currentSantim, currencyCode)
     }
   val fontScale = LocalDensity.current.fontScale
 

@@ -46,7 +46,7 @@ import kotlinx.coroutines.launch
     DebtEntity::class,
     DebtRepaymentEntity::class,
   ],
-  version = 3,
+  version = 4,
   exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -77,6 +77,13 @@ abstract class AppDatabase : RoomDatabase() {
         }
       }
 
+    val MIGRATION_3_4 =
+      object : Migration(3, 4) {
+        override fun migrate(db: SupportSQLiteDatabase) {
+          db.execSQL("ALTER TABLE accounts ADD COLUMN currency TEXT NOT NULL DEFAULT 'ETB'")
+        }
+      }
+
     @Volatile private var INSTANCE: AppDatabase? = null
 
     fun getInstance(context: Context): AppDatabase =
@@ -90,7 +97,7 @@ abstract class AppDatabase : RoomDatabase() {
       lateinit var db: AppDatabase
       db =
         Room.databaseBuilder(appContext, AppDatabase::class.java, DB_NAME)
-          .addMigrations(MIGRATION_1_2, MIGRATION_2_3)
+          .addMigrations(MIGRATION_1_2, MIGRATION_2_3, MIGRATION_3_4)
           .addCallback(
             object : Callback() {
               override fun onCreate(sqliteDb: SupportSQLiteDatabase) {

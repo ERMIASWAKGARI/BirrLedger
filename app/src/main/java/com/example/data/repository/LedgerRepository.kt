@@ -92,12 +92,14 @@ class LedgerRepository(
     customTypeLabel: String? = null,
     iconKey: String? = null,
     colorHex: Long? = null,
+    currency: String = "ETB",
   ): LedgerResult<Long> {
     val cleanName = name.trim()
     if (cleanName.isEmpty()) return LedgerResult.Error("Account name is required.")
     val cleanCustomType =
       customTypeLabel?.trim()?.replace(Regex("\\s+"), " ")?.takeIf { it.isNotEmpty() }?.take(32)
     val cleanIconKey = iconKey?.trim()?.takeIf { it.isNotEmpty() }?.take(32)
+    val cleanCurrency = com.example.domain.model.AppCurrency.fromCode(currency).code
 
     val cleanSenders =
       senderIdsRaw
@@ -120,6 +122,7 @@ class LedgerRepository(
               customTypeLabel = cleanCustomType,
               iconKey = cleanIconKey,
               colorHex = colorHex,
+              currency = cleanCurrency,
             )
           )
         LedgerResult.Success(insertedId)
@@ -135,6 +138,7 @@ class LedgerRepository(
             customTypeLabel = cleanCustomType,
             iconKey = cleanIconKey,
             colorHex = colorHex,
+            currency = cleanCurrency,
           )
         )
         LedgerResult.Success(id)
@@ -218,7 +222,7 @@ class LedgerRepository(
     reference: String? = null,
     source: TransactionSource = TransactionSource.MANUAL,
   ): LedgerResult<Long> {
-    if (amount <= 0L) return LedgerResult.Error("Amount must be greater than ETB 0.00.")
+    if (amount <= 0L) return LedgerResult.Error("Amount must be greater than 0.00.")
     if (fee < 0L) return LedgerResult.Error("Fee cannot be negative.")
     if (type == TransactionType.TRANSFER) {
       if (toAccountId == null) {
@@ -226,6 +230,13 @@ class LedgerRepository(
       }
       if (toAccountId == accountId) {
         return LedgerResult.Error("Source and destination accounts must be different.")
+      }
+      val fromCurrency = accountDao.getById(accountId)?.appCurrency()
+      val toCurrency = accountDao.getById(toAccountId)?.appCurrency()
+      if (fromCurrency != null && toCurrency != null && fromCurrency != toCurrency) {
+        return LedgerResult.Error(
+          "Cannot transfer directly between ${fromCurrency.code} and ${toCurrency.code} accounts. Record separate entries instead."
+        )
       }
     }
 
